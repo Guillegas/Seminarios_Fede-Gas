@@ -1,0 +1,1 @@
+ALTER TABLE "solicitudes" DROP COLUMN "disponibilidad";
