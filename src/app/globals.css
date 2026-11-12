@@ -1,17 +1,22 @@
 @import "tailwindcss";
 
+/*
+ * Paleta moderna: negro tinta, blanco y un acento naranja-rojo vivo (color de tatuaje).
+ * Se mantienen los nombres de tokens (ink, bone, gold, blood…) para que formulario y panel hereden el estilo.
+ */
 @theme inline {
-  --color-ink: #15110d;
-  --color-ink-2: #1d1813;
-  --color-ink-3: #2a231c;
-  --color-bone: #f1e8d8;
-  --color-bone-dim: #ab9f8c;
-  --color-line: #3a3129;
-  --color-blood: #9a2f37;
-  --color-gold: #d49a4b;
-  --color-teal: #8fa8a0;
+  --color-ink: #09090b;
+  --color-ink-2: #111113;
+  --color-ink-3: #1c1c1f;
+  --color-bone: #fafafa;
+  --color-bone-dim: #a1a1aa;
+  --color-line: #27272a;
+  --color-blood: #e0341a;
+  --color-gold: #ff5a1f;
+  --color-teal: #9ec5ff;
+  --color-paper: #f4f4f5;
   --font-sans: var(--font-inter);
-  --font-display: var(--font-serif);
+  --font-display: var(--font-archivo);
   --font-mono: var(--font-plex-mono);
 }
 
@@ -25,17 +30,174 @@ body {
 }
 
 ::selection {
-  background: var(--color-bone);
+  background: var(--color-gold);
   color: var(--color-ink);
 }
 
+/* Titulares: tipografía extendida, negra y en mayúsculas */
+.display {
+  font-family: var(--font-display);
+  font-stretch: 125%;
+  font-weight: 900;
+  text-transform: uppercase;
+  letter-spacing: -0.01em;
+  line-height: 0.92;
+}
+
+/* Números o palabras solo con contorno */
+.outline-text {
+  color: transparent !important;
+  -webkit-text-stroke: 1.5px var(--color-gold);
+}
+
+@layer components {
 /* Etiqueta técnica: pequeña, mono, espaciada */
 .label {
   @apply font-mono text-[11px] uppercase tracking-[0.18em] text-bone-dim;
 }
+}
 
+@layer components {
+/* Chip de cristal (como en la portada) */
+.chip-glass {
+  @apply inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/10 px-3.5 py-2 font-mono text-[11px] uppercase tracking-[0.14em] text-bone backdrop-blur-md;
+}
+}
+
+@layer components {
 .field {
-  @apply w-full rounded-none border-0 border-b border-line bg-transparent px-0 py-3 text-base text-bone placeholder:text-bone-dim/40 focus:border-bone focus:outline-none focus:ring-0;
+  @apply w-full rounded-none border-0 border-b border-line bg-transparent px-0 py-3 text-base text-bone placeholder:text-bone-dim/40 focus:border-gold focus:outline-none focus:ring-0;
+}
+}
+
+/* Punto "en directo" que late */
+.live-dot {
+  position: relative;
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 9999px;
+  background: var(--color-gold);
+}
+.live-dot::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: inherit;
+  animation: live-pulse 1.8s ease-out infinite;
+}
+@keyframes live-pulse {
+  from {
+    opacity: 0.7;
+    transform: scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: scale(3);
+  }
+}
+
+/* Cinta en bucle */
+.marquee {
+  display: flex;
+  width: max-content;
+  animation: marquee var(--marquee-duracion, 30s) linear infinite;
+}
+.marquee-pausa:hover .marquee {
+  animation-play-state: paused;
+}
+.marquee-inversa .marquee {
+  animation-direction: reverse;
+}
+@keyframes marquee {
+  to {
+    transform: translateX(-50%);
+  }
+}
+
+/* Entrada de la portada: las líneas suben de una en una */
+.sube {
+  display: block;
+  animation: sube 0.9s cubic-bezier(0.2, 0.7, 0.1, 1) both;
+  animation-delay: var(--retraso, 0s);
+}
+@keyframes sube {
+  from {
+    opacity: 0;
+    transform: translateY(40%);
+    filter: blur(6px);
+  }
+}
+
+/* Zoom lento de la foto de portada */
+.ken-burns {
+  animation: ken-burns 18s ease-out both;
+}
+@keyframes ken-burns {
+  from {
+    transform: scale(1.15);
+  }
+}
+
+/* Aparición al hacer scroll (la clase .visto la pone <Revelar />) */
+html.js [data-revelar] {
+  opacity: 0;
+  transform: translateY(28px);
+  transition:
+    opacity 0.8s cubic-bezier(0.2, 0.7, 0.1, 1),
+    transform 0.8s cubic-bezier(0.2, 0.7, 0.1, 1);
+  transition-delay: var(--retraso, 0s);
+}
+html.js [data-revelar].visto {
+  opacity: 1;
+  transform: none;
+}
+
+/* Brillo que recorre el botón principal */
+.brillo {
+  position: relative;
+  overflow: hidden;
+}
+.brillo::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(110deg, transparent 30%, rgb(255 255 255 / 0.45) 50%, transparent 70%);
+  transform: translateX(-120%);
+  animation: brillo 3.5s ease-in-out infinite;
+}
+@keyframes brillo {
+  60%,
+  to {
+    transform: translateX(120%);
+  }
+}
+
+/* Grano sutil sobre fondos oscuros */
+.grano::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0.07;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  z-index: 1;
+}
+
+/* FAQ: apertura suave donde el navegador lo soporte */
+details.faq::details-content {
+  block-size: 0;
+  overflow: hidden;
+  transition:
+    block-size 0.35s ease,
+    content-visibility 0.35s allow-discrete;
+}
+details.faq[open]::details-content {
+  block-size: auto;
+}
+:root {
+  interpolate-size: allow-keywords;
 }
 
 /* Transición entre pasos del formulario */
@@ -51,7 +213,17 @@ body {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .paso-entrada {
+  .paso-entrada,
+  .sube,
+  .ken-burns,
+  .marquee,
+  .brillo::after,
+  .live-dot::after {
     animation: none;
+  }
+  html.js [data-revelar] {
+    opacity: 1;
+    transform: none;
+    transition: none;
   }
 }

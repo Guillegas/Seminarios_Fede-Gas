@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 
 export const metadata: Metadata = {
-  title: "Política de privacidad · Fede Gas",
+  title: "Política de privacidad",
 };
 
 // TODO: completar los datos del responsable (nombre legal, NIF y email de contacto)

@@ -21,6 +21,10 @@ export type CampoSolicitud = keyof z.infer<typeof solicitudSchema>;
 
 export type EstadoFormulario = {
   ok: boolean;
+  /** No quedaban plazas: la solicitud ha ido a la lista de espera */
+  enEspera?: boolean;
+  /** Fechas del fin de semana asignado */
+  fechas?: string;
   errores?: Partial<Record<CampoSolicitud, string>>;
   mensaje?: string;
   valores?: Partial<Record<CampoSolicitud, string>>;

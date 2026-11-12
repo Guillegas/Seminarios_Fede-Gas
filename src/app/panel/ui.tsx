@@ -1,9 +1,10 @@
 import type { Estado } from "@/db/schema";
 
 export const ESTADOS: { valor: Estado; etiqueta: string; clase: string }[] = [
-  { valor: "pendiente", etiqueta: "Pendiente", clase: "text-bone border-bone/50" },
+  { valor: "pendiente", etiqueta: "Por revisar", clase: "text-bone border-bone/50" },
   { valor: "contactado", etiqueta: "Contactado", clase: "text-teal border-teal/50" },
-  { valor: "aceptado", etiqueta: "Aceptado", clase: "text-[#9fbf8f] border-[#9fbf8f]/50" },
+  { valor: "aceptado", etiqueta: "Confirmado", clase: "text-[#9fbf8f] border-[#9fbf8f]/50" },
+  { valor: "espera", etiqueta: "Lista de espera", clase: "text-gold border-gold/50" },
   { valor: "descartado", etiqueta: "Descartado", clase: "text-bone-dim/70 border-line" },
 ];
 
@@ -34,4 +35,59 @@ export function formatearFecha(fecha: Date) {
     minute: "2-digit",
     timeZone: "Europe/Madrid",
   });
+}
+
+/** Barra de ocupación de un fin de semana */
+export function BarraPlazas({ ocupadas, plazas }: { ocupadas: number; plazas: number }) {
+  return (
+    <span aria-label={`${ocupadas} de ${plazas} plazas ocupadas`} className="flex gap-1">
+      {Array.from({ length: Math.max(plazas, ocupadas) }, (_, i) => (
+        <span
+          key={i}
+          className={`h-2 flex-1 ${i < ocupadas ? (i < plazas ? "bg-gold" : "bg-blood") : "bg-line"}`}
+        />
+      ))}
+    </span>
+  );
+}
+
+/** Formulario de crear/editar fin de semana (se reutiliza en la ficha del finde) */
+export function FormFinde({
+  accion,
+  valores,
+}: {
+  accion: (fd: FormData) => Promise<void>;
+  valores?: { nombre: string; fechaInicio: string; fechaFin: string; plazas: number; abierto: boolean };
+}) {
+  return (
+    <form action={accion} className="mt-4 space-y-4">
+      <div>
+        <label htmlFor="nombre" className="label">Nombre</label>
+        <input id="nombre" name="nombre" required defaultValue={valores?.nombre ?? ""} placeholder="2º fin de semana de abril" className="field" />
+      </div>
+      <div className="grid grid-cols-2 gap-4">
+        <div>
+          <label htmlFor="fechaInicio" className="label">Sábado</label>
+          <input id="fechaInicio" name="fechaInicio" type="date" required defaultValue={valores?.fechaInicio} className="field [color-scheme:dark]" />
+        </div>
+        <div>
+          <label htmlFor="fechaFin" className="label">Domingo</label>
+          <input id="fechaFin" name="fechaFin" type="date" required defaultValue={valores?.fechaFin} className="field [color-scheme:dark]" />
+        </div>
+      </div>
+      <div className="grid grid-cols-2 items-end gap-4">
+        <div>
+          <label htmlFor="plazas" className="label">Plazas</label>
+          <input id="plazas" name="plazas" type="number" min={1} max={50} required defaultValue={valores?.plazas ?? 5} className="field" />
+        </div>
+        <label className="flex cursor-pointer items-center gap-3 pb-3 text-sm">
+          <input type="checkbox" name="abierto" defaultChecked={valores?.abierto ?? true} className="size-5 accent-gold" />
+          Abierto a solicitudes
+        </label>
+      </div>
+      <button className="h-11 w-full bg-bone text-[15px] font-medium text-ink">
+        {valores ? "Guardar cambios" : "Crear fin de semana"}
+      </button>
+    </form>
+  );
 }

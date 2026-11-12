@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useActionState, useCallback, useEffect, useRef, useState } from "react";
 import { enviarSolicitud } from "@/app/actions";
+import type { DispoCliente } from "@/components/plazas";
 import { type CampoSolicitud, type EstadoFormulario, solicitudSchema } from "@/lib/solicitud-schema";
 
 const HASH = "#solicitar";
@@ -14,8 +15,8 @@ type Paso = {
   pregunta: (v: Valores) => React.ReactNode;
   ayuda?: string;
   /** Pasos informativos: no piden datos, solo confirmar */
-  info?: React.ReactNode;
-  confirmar?: string;
+  info?: (d: DispoCliente | null) => React.ReactNode;
+  confirmar?: (d: DispoCliente | null) => string;
 };
 
 const nombrePila = (v: Valores) => v.nombre?.trim().split(/\s+/)[0] ?? "";
@@ -55,25 +56,42 @@ const PASOS: Paso[] = [
     campos: [],
     pregunta: () => (
       <>
-        Una cosa importante: <em className="text-gold">las fechas.</em>
+        Una cosa importante: <em className="text-gold">la fecha.</em>
       </>
     ),
-    info: (
-      <div className="space-y-4 text-[17px] leading-relaxed text-bone/85">
-        <p>
-          Los seminarios se celebrarán durante los <strong className="font-medium text-bone">fines de semana de abril</strong>.
+    info: (d) =>
+      !d ? (
+        <p className="text-[17px] leading-relaxed text-bone/85">
+          Te contaremos las próximas fechas disponibles cuando revisemos tu solicitud.
         </p>
-        <p>
-          Para que los grupos sean lo más homogéneos posible, asignamos a cada persona un fin de semana agrupándola con
-          otros solicitantes de su nivel.
-        </p>
-        <p>
-          Por eso necesitamos que tengas disponibles todos los fines de semana de abril. Te confirmaremos el tuyo más
-          adelante.
-        </p>
-      </div>
-    ),
-    confirmar: "Entendido, tengo disponibilidad en abril",
+      ) : d.completo ? (
+        <div className="space-y-4 text-[17px] leading-relaxed text-bone/85">
+          <p>
+            Las <strong className="font-medium text-bone">{d.plazas} plazas</strong> del {d.fechas} ya están
+            cubiertas.
+          </p>
+          <p>
+            Envía tu solicitud igualmente: entrarás en la <strong className="font-medium text-bone">lista de espera</strong>{" "}
+            y te escribiremos por email en cuanto abramos un nuevo fin de semana o se libere una plaza.
+          </p>
+        </div>
+      ) : (
+        <div className="space-y-4 text-[17px] leading-relaxed text-bone/85">
+          <p>
+            El seminario es el <strong className="font-medium text-bone">{d.fechas}</strong>, en Dos Hermanas
+            (Sevilla).
+          </p>
+          <p className="border-y border-line py-4 font-medium text-bone">
+            Solo {d.plazas} plazas disponibles.
+          </p>
+          <p>
+            Al enviar la solicitud te <strong className="font-medium text-bone">reservamos una plaza</strong> mientras
+            Fede revisa tu portfolio. Si se completan antes, pasarás a la lista de espera.
+          </p>
+        </div>
+      ),
+    confirmar: (d) =>
+      !d ? "Entendido" : d.completo ? "Quiero entrar en la lista de espera" : "Me viene bien, reservar plaza",
   },
 ];
 
@@ -96,7 +114,7 @@ function validarCampo(campo: CampoSolicitud, valor: string | undefined) {
   return r.success ? undefined : r.error.issues[0]?.message;
 }
 
-export function SolicitudWizard() {
+export function SolicitudWizard({ disponibilidad = null }: { disponibilidad?: DispoCliente | null }) {
   const [abierto, setAbierto] = useState(false);
   const [paso, setPaso] = useState(0);
   const [valores, setValores] = useState<Valores>({});
@@ -156,7 +174,7 @@ export function SolicitudWizard() {
     <div
       role="dialog"
       aria-modal="true"
-      aria-label="Solicitud de plaza"
+      aria-label="Solicitud de información"
       className="fixed inset-0 z-50 flex flex-col bg-ink"
       onKeyDown={(e) => e.key === "Escape" && cerrar()}
     >
@@ -190,7 +208,7 @@ export function SolicitudWizard() {
       <div className="flex-1 overflow-y-auto px-5 sm:px-10">
         <div key={estado.ok ? "fin" : paso} className="paso-entrada mx-auto flex min-h-full max-w-xl flex-col py-10 sm:justify-center">
           {estado.ok ? (
-            <Fin nombre={nombrePila(valores)} onCerrar={cerrar} />
+            <Fin nombre={nombrePila(valores)} enEspera={!!estado.enEspera} fechas={estado.fechas} onCerrar={cerrar} />
           ) : paso === RESUMEN ? (
             <Resumen
               valores={valores}
@@ -207,6 +225,7 @@ export function SolicitudWizard() {
               errores={errores}
               set={set}
               siguiente={siguiente}
+              disponibilidad={disponibilidad}
             />
           )}
         </div>
@@ -221,7 +240,9 @@ function PasoActual({
   errores,
   set,
   siguiente,
+  disponibilidad,
 }: {
+  disponibilidad: DispoCliente | null;
   paso: Paso;
   valores: Valores;
   errores: Valores;
@@ -241,9 +262,9 @@ function PasoActual({
         siguiente();
       }}
     >
-      <h2 className="font-display text-[2.4rem] leading-[1.05] sm:text-5xl">{paso.pregunta(valores)}</h2>
+      <h2 className="font-display text-[2.1rem] font-extrabold leading-[1.05] tracking-tight sm:text-5xl">{paso.pregunta(valores)}</h2>
       {paso.ayuda && <p className="mt-4 text-bone-dim">{paso.ayuda}</p>}
-      {paso.info && <div className="mt-8">{paso.info}</div>}
+      {paso.info && <div className="mt-8">{paso.info(disponibilidad)}</div>}
 
       <div className="mt-10 space-y-8">
         {paso.campos.map((c, i) => (
@@ -263,9 +284,9 @@ function PasoActual({
       <div className="mt-10 flex items-center gap-4">
           <button
             type="submit"
-            className="flex min-h-14 flex-1 items-center justify-between gap-4 bg-gold px-5 py-3 text-left text-[15px] font-medium text-ink transition-colors hover:bg-bone sm:flex-none sm:min-w-64"
+            className="flex min-h-14 flex-1 items-center justify-between gap-4 rounded-full bg-gold px-6 py-3 text-left text-[15px] font-medium text-ink transition-colors hover:bg-bone sm:flex-none sm:min-w-64"
           >
-            {paso.confirmar ?? "Continuar"}
+            {paso.confirmar?.(disponibilidad) ?? "Continuar"}
             <span aria-hidden>→</span>
           </button>
           <span className="label hidden sm:inline">o pulsa Enter ↵</span>
@@ -373,7 +394,7 @@ function Resumen({
       {/* Campo trampa anti-spam */}
       <input type="text" name="web" tabIndex={-1} autoComplete="off" aria-hidden className="absolute -left-[9999px]" />
 
-      <h2 className="font-display text-[2.4rem] leading-[1.05] sm:text-5xl">
+      <h2 className="font-display text-[2.1rem] font-extrabold leading-[1.05] tracking-tight sm:text-5xl">
         Revisa tu solicitud, <em className="text-gold">{nombrePila(valores)}</em>.
       </h2>
       <p className="mt-4 text-bone-dim">Toca cualquier dato para cambiarlo.</p>
@@ -408,7 +429,7 @@ function Resumen({
       <button
         type="submit"
         disabled={enviando}
-        className="mt-8 flex h-14 w-full items-center justify-between bg-gold px-5 text-[15px] font-medium text-ink transition-colors hover:bg-bone disabled:opacity-50"
+        className="mt-8 flex h-14 w-full items-center justify-between rounded-full bg-gold px-6 text-[15px] font-medium text-ink transition-colors hover:bg-bone disabled:opacity-50"
       >
         {enviando ? "Enviando…" : "Enviar solicitud"}
         <span aria-hidden>→</span>
@@ -417,20 +438,50 @@ function Resumen({
   );
 }
 
-function Fin({ nombre, onCerrar }: { nombre: string; onCerrar: () => void }) {
+function Fin({
+  nombre,
+  enEspera,
+  fechas,
+  onCerrar,
+}: {
+  nombre: string;
+  enEspera: boolean;
+  fechas?: string;
+  onCerrar: () => void;
+}) {
+  const siguientes = enEspera
+    ? [
+        "Fede revisa tu portfolio igualmente.",
+        "Si se libera una plaza o abrimos un nuevo fin de semana, te escribimos por email.",
+      ]
+    : [
+        "Fede revisa tu portfolio personalmente.",
+        "Te escribimos para confirmar tu plaza y contarte las condiciones.",
+        `Nos vemos el ${fechas ?? "fin de semana del seminario"} en Dos Hermanas.`,
+      ];
+
   return (
     <div role="status">
-      <p className="label text-gold">Solicitud enviada</p>
-      <h2 className="mt-4 font-display text-[2.6rem] leading-[1.05] sm:text-6xl">
+      <p className="label text-gold">{enEspera ? "Estás en la lista de espera" : "Plaza pre-reservada"}</p>
+      <h2 className="mt-4 font-display text-[2.4rem] font-extrabold leading-[1.05] tracking-tight sm:text-6xl">
         Gracias, <em className="text-gold">{nombre}</em>.
       </h2>
       <p className="mt-6 text-[17px] leading-relaxed text-bone-dim">
-        Revisaremos tu trabajo con calma y te escribiremos para hablar del seminario. Te hemos enviado un email de
-        confirmación.
+        {enEspera
+          ? "Las plazas de este fin de semana ya están cubiertas, pero tu solicitud está guardada. Te hemos enviado un email de confirmación."
+          : "Te hemos guardado una plaza mientras revisamos tu solicitud. Te hemos enviado un email de confirmación."}
       </p>
+      <ol className="mt-6 divide-y divide-line border-y border-line">
+        {siguientes.map((t, i) => (
+          <li key={t} className="flex gap-4 py-4 text-[17px] leading-snug">
+            <span className="font-display text-2xl leading-none text-gold">{i + 1}</span>
+            {t}
+          </li>
+        ))}
+      </ol>
       <button
         onClick={onCerrar}
-        className="mt-10 flex h-14 w-full items-center justify-center border border-bone text-[15px] sm:w-64"
+        className="mt-10 flex h-14 w-full items-center justify-center rounded-full border border-bone text-[15px] sm:w-64"
       >
         Volver a la página
       </button>

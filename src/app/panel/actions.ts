@@ -1,11 +1,12 @@
 "use server";
 
-import { eq } from "drizzle-orm";
-import { refresh } from "next/cache";
+import { and, eq, inArray, ne, sql } from "drizzle-orm";
+import { updateTag } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { db } from "@/db";
-import { estadoEnum, solicitudes } from "@/db/schema";
+import { ESTADOS_CON_PLAZA, estadoEnum, finesSemana, solicitudes } from "@/db/schema";
+import { TAG_PLAZAS } from "@/lib/plazas";
 import { cerrarSesion, iniciarSesion, passwordCorrecta, requerirSesion } from "@/lib/session";
 
 export async function login(_prev: { error?: string }, formData: FormData): Promise<{ error?: string }> {
@@ -22,6 +23,7 @@ export async function logout() {
 
 const actualizacionSchema = z.object({
   estado: z.enum(estadoEnum.enumValues),
+  finSemanaId: z.coerce.number().int().positive().nullable(),
   notas: z.string().max(5000),
 });
 
@@ -29,17 +31,85 @@ export async function actualizarSolicitud(id: number, formData: FormData) {
   await requerirSesion();
   const datos = actualizacionSchema.parse({
     estado: formData.get("estado"),
+    finSemanaId: formData.get("finSemanaId") || null,
     notas: formData.get("notas") ?? "",
   });
+
+  // No dejamos asignar a alguien a un fin de semana lleno (salvo que ya estuviera en él)
+  if (datos.finSemanaId && ESTADOS_CON_PLAZA.includes(datos.estado)) {
+    const finde = await db.query.finesSemana.findFirst({ where: eq(finesSemana.id, datos.finSemanaId) });
+    const [{ n }] = await db
+      .select({ n: sql<number>`count(*)::int` })
+      .from(solicitudes)
+      .where(
+        and(
+          eq(solicitudes.finSemanaId, datos.finSemanaId),
+          inArray(solicitudes.estado, ESTADOS_CON_PLAZA),
+          ne(solicitudes.id, id),
+        ),
+      );
+    if (finde && n >= finde.plazas) {
+      redirect(`/panel/${id}?error=lleno`);
+    }
+  }
+
   await db
     .update(solicitudes)
-    .set({ estado: datos.estado, notas: datos.notas || null })
+    .set({ estado: datos.estado, finSemanaId: datos.finSemanaId, notas: datos.notas || null })
     .where(eq(solicitudes.id, id));
-  refresh();
+  updateTag(TAG_PLAZAS);
+  redirect(`/panel/${id}?ok=1`);
 }
 
 export async function eliminarSolicitud(id: number) {
   await requerirSesion();
   await db.delete(solicitudes).where(eq(solicitudes.id, id));
+  updateTag(TAG_PLAZAS);
+  redirect("/panel");
+}
+
+const findeSchema = z
+  .object({
+    nombre: z.string().trim().min(1, "Ponle un nombre").max(120),
+    fechaInicio: z.iso.date("Fecha de inicio no válida"),
+    fechaFin: z.iso.date("Fecha de fin no válida"),
+    plazas: z.coerce.number().int().min(1).max(50),
+    abierto: z.boolean(),
+  })
+  .refine((f) => f.fechaFin >= f.fechaInicio, "La fecha de fin no puede ser anterior a la de inicio");
+
+function leerFinde(formData: FormData) {
+  return findeSchema.safeParse({
+    nombre: formData.get("nombre"),
+    fechaInicio: formData.get("fechaInicio"),
+    fechaFin: formData.get("fechaFin"),
+    plazas: formData.get("plazas"),
+    abierto: formData.get("abierto") === "on",
+  });
+}
+
+export async function crearFinde(formData: FormData) {
+  await requerirSesion();
+  const r = leerFinde(formData);
+  if (!r.success) redirect(`/panel?error=${encodeURIComponent(r.error.issues[0].message)}`);
+  const [nuevo] = await db.insert(finesSemana).values(r.data).returning({ id: finesSemana.id });
+  updateTag(TAG_PLAZAS);
+  redirect(`/panel/findes/${nuevo.id}`);
+}
+
+export async function actualizarFinde(id: number, formData: FormData) {
+  await requerirSesion();
+  const r = leerFinde(formData);
+  if (!r.success) redirect(`/panel/findes/${id}?error=${encodeURIComponent(r.error.issues[0].message)}`);
+  await db.update(finesSemana).set(r.data).where(eq(finesSemana.id, id));
+  updateTag(TAG_PLAZAS);
+  redirect(`/panel/findes/${id}?ok=1`);
+}
+
+export async function eliminarFinde(id: number) {
+  await requerirSesion();
+  // Las solicitudes asignadas quedan sin fin de semana (no se borran)
+  await db.delete(finesSemana).where(eq(finesSemana.id, id));
+  updateTag(TAG_PLAZAS);
   redirect("/panel");
 }
