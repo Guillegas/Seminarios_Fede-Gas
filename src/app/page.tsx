@@ -669,9 +669,14 @@ export default function Home() {
         <div className="mx-auto flex max-w-6xl flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <span className="display text-sm">Fede Gas</span>
           <span className="label">Seminario de tatuaje a color · Dos Hermanas, Sevilla</span>
-          <Link href="/privacidad" className="label underline underline-offset-4 hover:text-bone">
-            Privacidad
-          </Link>
+          <span className="flex gap-5">
+            <Link href="/dudas" className="label underline underline-offset-4 hover:text-bone">
+              Dudas
+            </Link>
+            <Link href="/privacidad" className="label underline underline-offset-4 hover:text-bone">
+              Privacidad
+            </Link>
+          </span>
         </div>
       </footer>
 

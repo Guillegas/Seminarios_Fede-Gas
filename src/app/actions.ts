@@ -2,9 +2,11 @@
 
 import { and, asc, eq, inArray, sql } from "drizzle-orm";
 import { updateTag } from "next/cache";
+import { after } from "next/server";
 import { db } from "@/db";
 import { ESTADOS_CON_PLAZA, finesSemana, solicitudes } from "@/db/schema";
-import { enviarConfirmacion } from "@/lib/email";
+import { avisarInterno, enviarConfirmacion } from "@/lib/email";
+import { SITE_URL } from "@/lib/site";
 import { TAG_PLAZAS, fechasLargas } from "@/lib/plazas";
 import {
   type CampoSolicitud,
@@ -36,7 +38,7 @@ export async function enviarSolicitud(
   }
 
   const datos = resultado.data;
-  let asignado: { fechas: string } | null = null;
+  let asignado: { id: number; fechas: string | null } | null = null;
   try {
     asignado = await db.transaction(async (tx) => {
       // Bloqueamos los fines de semana abiertos para que dos solicitudes simultáneas no cojan la misma plaza
@@ -59,13 +61,16 @@ export async function enviarSolicitud(
         }
       }
 
-      await tx.insert(solicitudes).values({
-        ...datos,
-        aceptaPrivacidad: true,
-        finSemanaId: finde?.id ?? null,
-        estado: finde ? "pendiente" : "espera",
-      });
-      return finde ? { fechas: fechasLargas(finde) } : null;
+      const [nueva] = await tx
+        .insert(solicitudes)
+        .values({
+          ...datos,
+          aceptaPrivacidad: true,
+          finSemanaId: finde?.id ?? null,
+          estado: finde ? "pendiente" : "espera",
+        })
+        .returning({ id: solicitudes.id });
+      return { id: nueva.id, fechas: finde ? fechasLargas(finde) : null };
     });
     updateTag(TAG_PLAZAS);
   } catch (error) {
@@ -77,12 +82,18 @@ export async function enviarSolicitud(
     };
   }
 
-  // Si falla el email la solicitud ya está guardada, así que no bloqueamos al usuario
-  await enviarConfirmacion({
-    nombre: datos.nombre,
-    email: datos.email,
-    fechas: asignado?.fechas ?? null,
-  }).catch((error) => console.error("Error enviando confirmación", error));
+  const { id, fechas } = asignado;
+  // Los emails se envían después de responder: la solicitud ya está guardada y no bloqueamos al usuario
+  after(async () => {
+    await enviarConfirmacion({ solicitudId: id, nombre: datos.nombre, email: datos.email, fechas }).catch((error) =>
+      console.error("Error enviando confirmación", error),
+    );
+    await avisarInterno(
+      `Nueva solicitud: ${datos.nombre}${fechas ? "" : " (lista de espera)"}`,
+      { Nombre: datos.nombre, Email: datos.email, Portfolio: datos.portfolio, Ciudad: datos.ciudad, Fechas: fechas ?? "Lista de espera" },
+      `${SITE_URL}/panel/${id}`,
+    ).catch((error) => console.error("Error enviando aviso interno", error));
+  });
 
-  return { ok: true, enEspera: !asignado, fechas: asignado?.fechas };
+  return { ok: true, enEspera: !fechas, fechas: fechas ?? undefined };
 }

@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 import { db } from "@/db";
-import { type Estado, solicitudes } from "@/db/schema";
+import { type Estado, consultas, solicitudes } from "@/db/schema";
 import { fechasCortas, findesConPlazas } from "@/lib/plazas";
 import { requerirSesion } from "@/lib/session";
 import { crearFinde, logout } from "./actions";
@@ -37,10 +37,12 @@ async function Contenido({ searchParams }: Pick<PageProps<"/panel">, "searchPara
   const findeFiltro = params.finde === "sin" ? "sin" : Number(params.finde) || undefined;
   const error = typeof params.error === "string" ? params.error : undefined;
 
-  const [findes, todas] = await Promise.all([
+  const [findes, todas, dudas] = await Promise.all([
     findesConPlazas(),
     db.select().from(solicitudes).orderBy(desc(solicitudes.createdAt)),
+    db.select().from(consultas).orderBy(desc(consultas.createdAt)),
   ]);
+  const dudasPendientes = dudas.filter((d) => !d.respondidaAt);
 
   const filas = todas.filter(
     (s) =>
@@ -105,6 +107,39 @@ async function Contenido({ searchParams }: Pick<PageProps<"/panel">, "searchPara
             </details>
           </li>
         </ul>
+      </section>
+
+      {/* DUDAS */}
+      <section className="mt-8 border border-line p-4">
+        <div className="flex items-center justify-between gap-3">
+          <h2 className="label">Dudas</h2>
+          <span className={`text-sm ${dudasPendientes.length ? "text-gold" : "text-bone-dim"}`}>
+            {dudasPendientes.length} sin responder · {dudas.length} en total
+          </span>
+        </div>
+        {dudas.length === 0 ? (
+          <p className="mt-3 text-sm text-bone-dim">Todavía no ha llegado ninguna duda.</p>
+        ) : (
+          <ul className="mt-3 divide-y divide-line">
+            {[...dudasPendientes, ...dudas.filter((d) => d.respondidaAt)].slice(0, 8).map((d) => (
+              <li key={d.id} className="relative py-3">
+                <div className="flex items-start justify-between gap-3">
+                  <Link href={`/panel/dudas/${d.id}`} className="min-w-0 after:absolute after:inset-0">
+                    <span className="font-semibold">{d.nombre}</span>
+                    <span className="mt-0.5 block truncate text-sm text-bone-dim">{d.mensaje}</span>
+                  </Link>
+                  <span
+                    className={`shrink-0 border px-2 py-0.5 font-mono text-[10px] uppercase tracking-[0.15em] ${
+                      d.respondidaAt ? "border-line text-bone-dim" : "border-gold/60 text-gold"
+                    }`}
+                  >
+                    {d.respondidaAt ? "Respondida" : "Pendiente"}
+                  </span>
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
       </section>
 
       {/* LISTA DE ESPERA */}

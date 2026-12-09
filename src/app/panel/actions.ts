@@ -5,7 +5,8 @@ import { updateTag } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { db } from "@/db";
-import { ESTADOS_CON_PLAZA, estadoEnum, finesSemana, solicitudes } from "@/db/schema";
+import { ESTADOS_CON_PLAZA, consultas, estadoEnum, finesSemana, solicitudes } from "@/db/schema";
+import { enviarRespuestaDuda } from "@/lib/email";
 import { TAG_PLAZAS } from "@/lib/plazas";
 import { cerrarSesion, iniciarSesion, passwordCorrecta, requerirSesion } from "@/lib/session";
 
@@ -111,5 +112,29 @@ export async function eliminarFinde(id: number) {
   // Las solicitudes asignadas quedan sin fin de semana (no se borran)
   await db.delete(finesSemana).where(eq(finesSemana.id, id));
   updateTag(TAG_PLAZAS);
+  redirect("/panel");
+}
+
+export async function responderDuda(id: number, formData: FormData) {
+  await requerirSesion();
+  const respuesta = z.string().trim().min(2).max(8000).safeParse(formData.get("respuesta"));
+  if (!respuesta.success) redirect(`/panel/dudas/${id}?error=vacia`);
+
+  const d = await db.query.consultas.findFirst({ where: eq(consultas.id, id) });
+  if (!d) redirect("/panel");
+
+  try {
+    await enviarRespuestaDuda({ ...d, respuesta: respuesta.data });
+  } catch (e) {
+    console.error("Error enviando respuesta", e);
+    redirect(`/panel/dudas/${id}?error=envio`);
+  }
+  await db.update(consultas).set({ respuesta: respuesta.data, respondidaAt: new Date() }).where(eq(consultas.id, id));
+  redirect(`/panel/dudas/${id}?ok=1`);
+}
+
+export async function eliminarDuda(id: number) {
+  await requerirSesion();
+  await db.delete(consultas).where(eq(consultas.id, id));
   redirect("/panel");
 }

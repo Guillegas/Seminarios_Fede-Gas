@@ -37,6 +37,20 @@ export const solicitudes = pgTable("solicitudes", {
   notas: text("notas"),
 });
 
+/** Dudas enviadas desde /dudas (los emails son sin respuesta: las dudas llegan por aquí) */
+export const consultas = pgTable("consultas", {
+  id: serial("id").primaryKey(),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  // Si viene del enlace personal del email, sabemos de qué solicitud es
+  solicitudId: integer("solicitud_id").references(() => solicitudes.id, { onDelete: "set null" }),
+  nombre: text("nombre").notNull(),
+  email: text("email").notNull(),
+  mensaje: text("mensaje").notNull(),
+  respuesta: text("respuesta"),
+  respondidaAt: timestamp("respondida_at", { withTimezone: true }),
+});
+
+export type Consulta = typeof consultas.$inferSelect;
 export type Solicitud = typeof solicitudes.$inferSelect;
 export type Estado = (typeof estadoEnum.enumValues)[number];
 export type FinSemana = typeof finesSemana.$inferSelect;
