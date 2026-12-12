@@ -36,7 +36,7 @@ export function CtaFija({ texto, detalle }: { texto: string; detalle: string }) 
         visible ? "translate-y-0 opacity-100" : "pointer-events-none translate-y-[150%] opacity-0"
       }`}
     >
-      <div className="flex items-center gap-3 rounded-full border border-white/10 bg-ink/80 py-2 pr-2 pl-5 shadow-2xl backdrop-blur-xl">
+      <div className="flex items-center gap-3 rounded-full border border-white/10 bg-ink/95 py-2 pr-2 pl-5 shadow-2xl">
         <p className="min-w-0 flex-1 font-mono text-[10px] leading-snug tracking-[0.1em] whitespace-nowrap text-bone uppercase">
           {texto}
           <span className="flex items-center gap-1.5 text-gold">

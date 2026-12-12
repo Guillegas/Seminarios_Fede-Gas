@@ -3,7 +3,7 @@ import Link from "next/link";
 import { type CSSProperties, Suspense } from "react";
 import { Contador, Revelar } from "@/components/animaciones";
 import { CtaFija } from "@/components/cta-fija";
-import { CtaFijaConPlazas, FechasPortada, PlazasBloque, PlazasPortada, WizardConPlazas } from "@/components/plazas";
+import { CtaFijaConPlazas, DisponibilidadFormulario, FechasPortada, PlazasBloque, PlazasPortada } from "@/components/plazas";
 import { SolicitudWizard } from "@/components/solicitud-wizard";
 import { VideoCabecera } from "@/components/video-cabecera";
 import { DESCRIPCION, EDICION, INSTAGRAM_URL, SITE_URL, TITULO, VIDEO_PRESENTACION } from "@/lib/site";
@@ -322,7 +322,7 @@ export default function Home() {
             <BotonSolicitar id="cta-portada" />
             <ul className="mt-5 flex flex-wrap gap-2">
               {cifras.slice(0, 2).map((c) => (
-                <li key={c.texto} className="rounded-full border border-white/15 bg-black/30 px-3 py-1.5 text-[13px] backdrop-blur">
+                <li key={c.texto} className="rounded-full border border-white/15 bg-black/50 px-3 py-1.5 text-[13px]">
                   <strong className="font-semibold text-gold">{c.dato}</strong> {c.texto}
                 </li>
               ))}
@@ -668,8 +668,9 @@ export default function Home() {
             <BotonSolicitar />
             <Garantias className="mt-4" />
           </div>
-          <Suspense fallback={<SolicitudWizard />}>
-            <WizardConPlazas />
+          <SolicitudWizard />
+          <Suspense fallback={null}>
+            <DisponibilidadFormulario />
           </Suspense>
         </div>
       </section>

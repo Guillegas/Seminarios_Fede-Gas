@@ -48,7 +48,28 @@ Este email se envía desde una dirección que no admite respuestas. Si tienes cu
 </table></td></tr></table></body></html>`;
 }
 
+/** Versión en texto plano del HTML: los emails solo con HTML puntúan peor en los filtros de spam */
+function textoPlano(html: string) {
+  return html
+    .replace(/<head[\s\S]*?<\/head>/i, "")
+    .replace(/<a [^>]*href="([^"]+)"[^>]*>([\s\S]*?)<\/a>/gi, "$2 ($1)")
+    .replace(/<br\s*\/?>/gi, "\n")
+    .replace(/<\/(p|tr|div|table)>/gi, "\n")
+    .replace(/<[^>]+>/g, "")
+    .replace(/&nbsp;/g, " ")
+    .replace(/&quot;/g, '"')
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/&amp;/g, "&")
+    .replace(/[ \t]+/g, " ")
+    .replace(/\n\s*\n\s*/g, "\n\n")
+    .trim();
+}
+
 async function enviar(datos: Parameters<Resend["emails"]["send"]>[0]) {
+  if ("html" in datos && typeof datos.html === "string" && !("text" in datos && datos.text)) {
+    datos = { ...datos, text: textoPlano(datos.html) } as typeof datos;
+  }
   const { error } = await resend().emails.send(datos);
   if (error) throw new Error(`Resend: ${error.name} ${error.message}`);
 }

@@ -1,12 +1,32 @@
 "use client";
 
 import Link from "next/link";
-import { useActionState, useCallback, useEffect, useRef, useState } from "react";
+import { useActionState, useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { enviarSolicitud } from "@/app/actions";
 import type { DispoCliente } from "@/components/plazas";
 import { type CampoSolicitud, type EstadoFormulario, solicitudSchema } from "@/lib/solicitud-schema";
 
 const HASH = "#solicitar";
+
+/** Evento que avisa al resto de la página (p. ej. el vídeo de portada) de que el formulario se abre o se cierra */
+export const EVENTO_FORMULARIO = "solicitud:formulario";
+
+// La disponibilidad llega en streaming (consulta a la base de datos) por <PublicarDisponibilidad />.
+// Se guarda aquí para que el formulario sea una sola instancia que nunca se desmonta ni pierde lo escrito.
+let dispoActual: DispoCliente | null = null;
+const oyentesDispo = new Set<() => void>();
+const suscribirDispo = (fn: () => void) => {
+  oyentesDispo.add(fn);
+  return () => oyentesDispo.delete(fn);
+};
+
+export function PublicarDisponibilidad({ d }: { d: DispoCliente | null }) {
+  useEffect(() => {
+    dispoActual = d;
+    oyentesDispo.forEach((fn) => fn());
+  }, [d]);
+  return null;
+}
 
 type Valores = Partial<Record<CampoSolicitud, string>>;
 
@@ -51,6 +71,7 @@ const PASOS: Paso[] = [
   {
     campos: ["email", "telefono"],
     pregunta: () => "¿Cómo podemos contactarte?",
+    ayuda: "Al email te llegará un PDF con todos los detalles, y por WhatsApp te diremos si has entrado.",
   },
   {
     campos: [],
@@ -114,7 +135,8 @@ function validarCampo(campo: CampoSolicitud, valor: string | undefined) {
   return r.success ? undefined : r.error.issues[0]?.message;
 }
 
-export function SolicitudWizard({ disponibilidad = null }: { disponibilidad?: DispoCliente | null }) {
+export function SolicitudWizard() {
+  const disponibilidad = useSyncExternalStore(suscribirDispo, () => dispoActual, () => null);
   const [abierto, setAbierto] = useState(false);
   const [paso, setPaso] = useState(0);
   const [valores, setValores] = useState<Valores>({});
@@ -130,16 +152,31 @@ export function SolicitudWizard({ disponibilidad = null }: { disponibilidad?: Di
     return resultado;
   }, { ok: false });
 
-  // El formulario se abre con el hash #solicitar, así cualquier enlace de la página puede abrirlo
+  // Cualquier enlace a #solicitar abre el formulario al instante (sin esperar al cambio de hash).
+  // El hash se añade al historial para que el gesto de "atrás" del móvil lo cierre.
   useEffect(() => {
     const sync = () => setAbierto(window.location.hash === HASH);
-    sync();
+    const alPulsar = (e: MouseEvent) => {
+      const enlace = (e.target as Element | null)?.closest?.(`a[href="${HASH}"]`);
+      if (!enlace || e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey) return;
+      e.preventDefault();
+      if (window.location.hash !== HASH) history.pushState(null, "", HASH);
+      setAbierto(true);
+    };
+    sync(); // por si llegan con el enlace directo o pulsaron antes de que cargara la página
+    document.addEventListener("click", alPulsar);
     window.addEventListener("hashchange", sync);
-    return () => window.removeEventListener("hashchange", sync);
+    window.addEventListener("popstate", sync);
+    return () => {
+      document.removeEventListener("click", alPulsar);
+      window.removeEventListener("hashchange", sync);
+      window.removeEventListener("popstate", sync);
+    };
   }, []);
 
   useEffect(() => {
     document.documentElement.style.overflow = abierto ? "hidden" : "";
+    window.dispatchEvent(new CustomEvent(EVENTO_FORMULARIO, { detail: abierto }));
   }, [abierto]);
 
   const cerrar = useCallback(() => {
@@ -208,7 +245,13 @@ export function SolicitudWizard({ disponibilidad = null }: { disponibilidad?: Di
       <div className="flex-1 overflow-y-auto px-5 sm:px-10">
         <div key={estado.ok ? "fin" : paso} className="paso-entrada mx-auto flex min-h-full max-w-xl flex-col py-10 sm:justify-center">
           {estado.ok ? (
-            <Fin nombre={nombrePila(valores)} enEspera={!!estado.enEspera} fechas={estado.fechas} onCerrar={cerrar} />
+            <Fin
+              nombre={nombrePila(valores)}
+              email={valores.email ?? ""}
+              enEspera={!!estado.enEspera}
+              fechas={estado.fechas}
+              onCerrar={cerrar}
+            />
           ) : paso === RESUMEN ? (
             <Resumen
               valores={valores}
@@ -440,11 +483,13 @@ function Resumen({
 
 function Fin({
   nombre,
+  email,
   enEspera,
   fechas,
   onCerrar,
 }: {
   nombre: string;
+  email: string;
   enEspera: boolean;
   fechas?: string;
   onCerrar: () => void;
@@ -469,8 +514,20 @@ function Fin({
       <p className="mt-6 text-[17px] leading-relaxed text-bone-dim">
         {enEspera
           ? "Las plazas de este fin de semana ya están cubiertas, pero tu solicitud está guardada. Te hemos enviado un email de confirmación."
-          : "Te hemos guardado una plaza mientras Fede revisa tu trabajo. Te hemos enviado un email con un PDF con todos los detalles."}
+          : "Te hemos guardado una plaza mientras Fede revisa tu trabajo."}
       </p>
+      <div className="mt-6 rounded-2xl border border-gold/50 bg-gold/10 p-5">
+        <p className="label text-gold">Revisa tu correo</p>
+        <p className="mt-2 text-[17px] leading-snug text-bone">
+          Te hemos enviado un email{email && <> a <strong className="font-semibold break-all">{email}</strong></>} con un
+          PDF con todos los detalles.
+        </p>
+        <p className="mt-2 text-[15px] leading-relaxed text-bone-dim">
+          Si no lo ves en unos minutos, mira en <strong className="font-medium text-bone">Spam, Correo no deseado</strong>{" "}
+          o <strong className="font-medium text-bone">Promociones</strong> y márcalo como «No es spam» para que te lleguen
+          bien los siguientes.
+        </p>
+      </div>
       <ol className="mt-6 divide-y divide-line border-y border-line">
         {siguientes.map((t, i) => (
           <li key={t} className="flex gap-4 py-4 text-[17px] leading-snug">

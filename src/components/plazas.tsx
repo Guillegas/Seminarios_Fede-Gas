@@ -1,5 +1,5 @@
 import { CtaFija } from "@/components/cta-fija";
-import { SolicitudWizard } from "@/components/solicitud-wizard";
+import { PublicarDisponibilidad } from "@/components/solicitud-wizard";
 import { disponibilidadPublica, fechasCortas, fechasDestacadas, fechasLargas } from "@/lib/plazas";
 
 /** Datos de plazas que se pasan a componentes de cliente */
@@ -44,7 +44,7 @@ export async function FechasPortada() {
   if (!finde) return null;
   const { dias, mes } = fechasDestacadas(finde);
   return (
-    <div className="mt-6 inline-flex items-center gap-4 rounded-2xl border border-gold/40 bg-black/40 py-3 pr-5 pl-3 backdrop-blur-md">
+    <div className="mt-6 inline-flex items-center gap-4 rounded-2xl border border-gold/40 bg-black/60 py-3 pr-5 pl-3">
       <span aria-hidden className="grid size-12 shrink-0 place-items-center rounded-xl bg-gold text-ink">
         <svg viewBox="0 0 24 24" className="size-6" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round">
           <rect x="3" y="5" width="18" height="16" rx="3" />
@@ -66,7 +66,7 @@ export async function PlazasBloque() {
   const d = await dispoCliente();
   if (!d) return null;
   return (
-    <div className="mt-8 rounded-3xl border border-white/10 bg-white/5 p-5 backdrop-blur-md sm:p-6">
+    <div className="mt-8 rounded-3xl border border-white/10 bg-white/5 p-5 sm:p-6">
       <p className="label text-gold">Próximo seminario</p>
       <p className="display mt-3 text-2xl leading-tight sm:text-3xl">{d.fechas}</p>
       <span className="chip-glass mt-4">
@@ -92,6 +92,7 @@ export async function CtaFijaConPlazas() {
   );
 }
 
-export async function WizardConPlazas() {
-  return <SolicitudWizard disponibilidad={await dispoCliente()} />;
+/** Pasa las plazas al formulario (que vive fuera de Suspense para no desmontarse) */
+export async function DisponibilidadFormulario() {
+  return <PublicarDisponibilidad d={await dispoCliente()} />;
 }

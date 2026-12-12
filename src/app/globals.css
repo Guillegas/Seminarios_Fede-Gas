@@ -60,7 +60,7 @@ body {
 @layer components {
 /* Chip de cristal (como en la portada) */
 .chip-glass {
-  @apply inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/10 px-3.5 py-2 font-mono text-[11px] uppercase tracking-[0.14em] text-bone backdrop-blur-md;
+  @apply inline-flex items-center gap-2 rounded-full border border-white/15 bg-black/45 px-3.5 py-2 font-mono text-[11px] uppercase tracking-[0.14em] text-bone;
 }
 }
 
