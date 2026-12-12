@@ -6,9 +6,9 @@ const nextConfig: NextConfig = {
   partialPrefetching: true,
   // Permite abrir el servidor de desarrollo desde otros dispositivos de la red local
   allowedDevOrigins: ["192.168.*.*", "*.local"],
-  // Logos de marcas que se leen del disco al generar los PDF (formulario y panel)
+  // Fuentes e imágenes que se leen del disco al generar los PDF (formulario y panel)
   outputFileTracingIncludes: {
-    "/**": ["src/assets/marcas/*.png"],
+    "/**": ["src/assets/pdf/*"],
   },
   turbopack: {
     rules: {
