@@ -22,7 +22,7 @@ export type DatosPdfConfirmada = DatosPdf & {
   limiteReserva: string;
 };
 
-/** Valor del kit de productos que se lleva cada alumno */
+/** Valor del kit de productos que se lleva cada alumno (se muestra como «+300 €» / «más de 300 €») */
 const VALOR_KIT = 300;
 
 const ASSETS = join(process.cwd(), "src/assets/pdf");
@@ -360,7 +360,7 @@ function PaginaKit({ r, enlaceDudas, pie }: { r: Recursos; enlaceDudas: string; 
         <Cabecera oscuro pre="Material incluido" titulo={"Tu kit de\nproductos"} />
         <View style={{ backgroundColor: ACENTO, borderRadius: 14, paddingVertical: 9, paddingHorizontal: 14, alignItems: "flex-end" }}>
           <Text style={{ fontFamily: "Mono", fontSize: 7, letterSpacing: 1.6, color: NEGRO, textTransform: "uppercase" }}>Valorado en</Text>
-          <Text style={{ fontFamily: "Display", fontSize: 26, color: NEGRO, lineHeight: 1 }}>{euros(VALOR_KIT)}</Text>
+          <Text style={{ fontFamily: "Display", fontSize: 26, color: NEGRO, lineHeight: 1 }}>+{euros(VALOR_KIT)}</Text>
         </View>
       </View>
 
@@ -495,7 +495,7 @@ function PreReservada({ nombre, fechas, enlaceDudas, r }: DatosPdf & { r: Recurs
 
         <Bloque n="04" titulo={`Tarifa: ${euros(SEMINARIO.tarifa)}`}>
           <Parrafo>
-            Incluye los dos días de seminario, el material para la práctica y tu kit de productos valorado en{" "}
+            Incluye los dos días de seminario, el material para la práctica y tu kit de productos valorado en más de{" "}
             {euros(VALOR_KIT)}. Si entras, aseguras la plaza con una reserva y el resto se paga al llegar: te lo
             explicamos todo en el email de confirmación.
           </Parrafo>

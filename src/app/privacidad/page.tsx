@@ -15,7 +15,7 @@ export default function Privacidad() {
       <h1 className="mt-8 font-display text-5xl">Política de privacidad</h1>
       <div className="mt-8 space-y-6 leading-relaxed text-bone-dim [&_h2]:mt-10 [&_h2]:text-lg [&_h2]:font-semibold [&_h2]:text-bone">
         <h2>Responsable</h2>
-        <p>[Nombre legal] · NIF [NIF] · Dos Hermanas, Sevilla · Contacto: [email]</p>
+        <p>[Nombre legal] · NIF 48957416F · Avenida España 57, 2.ª planta, oficina 53, Dos Hermanas (Sevilla) · Contacto: [email]</p>
 
         <h2>Qué datos recogemos</h2>
         <p>

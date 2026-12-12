@@ -47,7 +47,7 @@ export const SEMINARIO = {
    * Dirección completa del estudio: solo sale en el PDF de plaza confirmada.
    * TODO: completar. Mientras sea null, el PDF dice que se envía la ubicación por WhatsApp.
    */
-  direccion: null as string | null,
+  direccion: "Avenida España 57, 2.ª planta, oficina 53 · Dos Hermanas (Sevilla)" as string | null,
 };
 
 export const euros = (n: number) => `${n.toLocaleString("es-ES", { useGrouping: true })} €`;
