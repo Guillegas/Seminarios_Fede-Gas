@@ -687,6 +687,11 @@ export default function Home() {
             </Link>
           </span>
         </div>
+        <div className="mx-auto mt-6 max-w-6xl">
+          <Link href="/panel" prefetch={false} rel="nofollow" className="text-[11px] text-bone-dim/50 hover:text-bone-dim">
+            Acceso panel
+          </Link>
+        </div>
       </footer>
 
       <Suspense fallback={<CtaFija texto={EDICION.corto} detalle="Grupos de 5" />}>
