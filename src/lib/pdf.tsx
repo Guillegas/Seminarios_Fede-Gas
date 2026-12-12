@@ -7,7 +7,8 @@ import { INSTAGRAM_URL, SEMINARIO, SITE_URL, euros } from "@/lib/site";
 // PDF personalizados que se adjuntan a los emails:
 // 1. Plaza pre-reservada: llega a todos los que envían la solicitud.
 // 2. Plaza confirmada: lo envía Fede desde el panel cuando acepta a alguien (pago de la reserva).
-// Fotos, fuentes e ilustración del kit en src/assets/pdf (la ilustración sale de scripts/ilustracion-kit.tsx).
+// Diseño: foto solo en la portada; el resto, bloques numerados con texto que explica cada cosa.
+// Recursos en src/assets/pdf (la ilustración del kit sale de scripts/ilustracion-kit.tsx).
 
 export type DatosPdf = {
   nombre: string;
@@ -24,8 +25,8 @@ export type DatosPdfConfirmada = DatosPdf & {
 /** Valor del kit de productos que se lleva cada alumno */
 const VALOR_KIT = 300;
 
-const ASSETS = join(process.cwd(), "src/assets");
-const fuente = (f: string) => join(ASSETS, "pdf", f);
+const ASSETS = join(process.cwd(), "src/assets/pdf");
+const fuente = (f: string) => join(ASSETS, f);
 
 Font.register({ family: "Display", src: fuente("ArchivoBlack-Regular.ttf") });
 Font.register({
@@ -42,34 +43,30 @@ Font.registerHyphenationCallback((palabra) => [palabra]);
 
 const NEGRO = "#09090b";
 const NEGRO_2 = "#18181b";
+const BORDE_OSCURO = "#3f3f46";
 const ACENTO = "#ff5a1f";
 const GRIS = "#71717a";
+const GRIS_TEXTO = "#3f3f46";
 const GRIS_CLARO = "#a1a1aa";
 const CLARO = "#f4f4f5";
+const BORDE = "#e4e4e7";
 const BLANCO = "#ffffff";
 
 const ANCHO = 595.28;
 const ALTO = 841.89;
 const MARGEN = 40;
+const UTIL = ANCHO - MARGEN * 2;
 
 const s = StyleSheet.create({
-  pagina: { fontFamily: "Plex", fontSize: 10, lineHeight: 1.5, color: NEGRO, backgroundColor: BLANCO },
-  paginaOscura: { fontFamily: "Plex", fontSize: 10, lineHeight: 1.5, color: CLARO, backgroundColor: NEGRO },
+  pagina: { fontFamily: "Plex", fontSize: 9.5, lineHeight: 1.5, color: NEGRO, backgroundColor: BLANCO, paddingTop: MARGEN, paddingHorizontal: MARGEN, paddingBottom: 56 },
+  paginaOscura: { fontFamily: "Plex", fontSize: 9.5, lineHeight: 1.5, color: CLARO, backgroundColor: NEGRO, paddingTop: MARGEN, paddingHorizontal: MARGEN, paddingBottom: 56 },
+  portada: { fontFamily: "Plex", fontSize: 10, lineHeight: 1.5, color: CLARO, backgroundColor: NEGRO },
   fondo: { position: "absolute", top: 0, left: 0, width: ANCHO, height: ALTO - 1, objectFit: "cover" },
   marca: { fontFamily: "Mono", fontSize: 7.5, letterSpacing: 2.2, color: ACENTO, textTransform: "uppercase" },
   etiqueta: { fontFamily: "Mono", fontSize: 7, letterSpacing: 1.6, textTransform: "uppercase", color: GRIS },
-  display: { fontFamily: "Display", textTransform: "uppercase", lineHeight: 0.98 },
-  h2: { fontFamily: "Display", fontSize: 22, textTransform: "uppercase", lineHeight: 1 },
-  chip: {
-    flexDirection: "row",
-    alignItems: "center",
-    alignSelf: "flex-start",
-    borderRadius: 999,
-    paddingVertical: 5,
-    paddingHorizontal: 11,
-    gap: 6,
-  },
-  punto: { width: 6, height: 6, borderRadius: 3, backgroundColor: ACENTO },
+  h1: { fontFamily: "Display", fontSize: 24, textTransform: "uppercase", lineHeight: 1 },
+  h3: { fontFamily: "Display", fontSize: 11.5, textTransform: "uppercase", lineHeight: 1.15 },
+  negrita: { fontWeight: 700 },
   pie: {
     position: "absolute",
     bottom: 22,
@@ -90,20 +87,14 @@ const ARCHIVOS = {
   portadaPre: "portada-pre.jpg",
   portadaConf: "portada-conf.jpg",
   fede: "fede.jpg",
-  dia1: "dia1.jpg",
-  dia2: "dia2.jpg",
   kit: "kit.jpg",
-  mini01: "mini-01.jpg",
-  mini02: "mini-02.jpg",
-  mini03: "mini-03.jpg",
-  mini07: "mini-07.jpg",
 } as const;
 type Recursos = Record<keyof typeof ARCHIVOS, Buffer>;
 
 let recursos: Promise<Recursos> | null = null;
 function cargarRecursos() {
   recursos ??= Promise.all(
-    Object.entries(ARCHIVOS).map(async ([k, f]) => [k, await readFile(join(ASSETS, "pdf", f))] as const),
+    Object.entries(ARCHIVOS).map(async ([k, f]) => [k, await readFile(join(ASSETS, f))] as const),
   ).then((pares) => Object.fromEntries(pares) as Recursos);
   return recursos;
 }
@@ -132,7 +123,7 @@ function Degradado({ desde, hasta, opacidadMax, invertido = false }: { desde: nu
             left: 0,
             width: ANCHO,
             top: invertido ? desde : desde + i * paso,
-            height: invertido ? hasta - desde - i * paso : hasta - desde - i * paso,
+            height: hasta - desde - i * paso,
             backgroundColor: NEGRO,
             opacity: o,
           }}
@@ -157,33 +148,59 @@ function Pie({ oscuro = false, texto }: { oscuro?: boolean; texto: string }) {
   );
 }
 
-function Titulo({ pre, titulo, oscuro = false }: { pre: string; titulo: string; oscuro?: boolean }) {
+/** Cabecera de página: antetítulo naranja + título grande + entradilla opcional */
+function Cabecera({ pre, titulo, entrada, oscuro = false }: { pre: string; titulo: string; entrada?: string; oscuro?: boolean }) {
   return (
-    <View>
+    <View style={{ marginBottom: 16 }}>
       <Text style={s.marca}>{pre}</Text>
-      <Text style={[s.h2, { marginTop: 6, color: oscuro ? CLARO : NEGRO }]}>{titulo}</Text>
+      <Text style={[s.h1, { marginTop: 6, color: oscuro ? BLANCO : NEGRO }]}>{titulo}</Text>
+      {entrada && <Text style={{ marginTop: 8, fontSize: 10.5, color: oscuro ? "#d4d4d8" : GRIS_TEXTO, maxWidth: 440 }}>{entrada}</Text>}
     </View>
   );
 }
 
-// ───────────── Página 1 · Portada ─────────────
-
-function Portada({
-  foto,
-  chip,
-  titulo,
-  entrada,
-  datos,
-}: {
-  foto: Buffer;
-  chip: string;
-  titulo: string;
-  entrada: string;
-  datos: [string, string][];
-}) {
+/** Bloque numerado: número grande a la izquierda, título y texto a la derecha */
+function Bloque({ n, titulo, children, oscuro = false }: { n: string; titulo: string; children: React.ReactNode; oscuro?: boolean }) {
   return (
-    <Page size="A4" style={s.paginaOscura}>
-        <View style={{ position: "relative", width: ANCHO, height: ALTO - 1 }}>
+    <View
+      wrap={false}
+      style={{
+        flexDirection: "row",
+        gap: 14,
+        paddingVertical: 12,
+        borderTopWidth: 0.7,
+        borderTopColor: oscuro ? BORDE_OSCURO : BORDE,
+      }}
+    >
+      <Text style={{ fontFamily: "Display", fontSize: 18, color: ACENTO, width: 30, lineHeight: 1 }}>{n}</Text>
+      <View style={{ flex: 1 }}>
+        <Text style={[s.h3, { color: oscuro ? BLANCO : NEGRO }]}>{titulo}</Text>
+        <View style={{ marginTop: 4 }}>{children}</View>
+      </View>
+    </View>
+  );
+}
+
+function Parrafo({ children, oscuro = false, mt = 0 }: { children: React.ReactNode; oscuro?: boolean; mt?: number }) {
+  return <Text style={{ color: oscuro ? "#d4d4d8" : GRIS_TEXTO, marginTop: mt }}>{children}</Text>;
+}
+
+/** Fila etiqueta/valor dentro de un bloque */
+function Dato({ k, v, oscuro = false }: { k: string; v: string; oscuro?: boolean }) {
+  return (
+    <View style={{ flexDirection: "row", marginTop: 4 }}>
+      <Text style={[s.etiqueta, { width: 70, paddingTop: 2, color: oscuro ? GRIS_CLARO : GRIS }]}>{k}</Text>
+      <Text style={{ flex: 1, fontWeight: 600, color: oscuro ? BLANCO : NEGRO }}>{v}</Text>
+    </View>
+  );
+}
+
+// ───────────── Portada (única página con foto) ─────────────
+
+function Portada({ foto, chip, titulo, entrada, datos }: { foto: Buffer; chip: string; titulo: string; entrada: string; datos: [string, string][] }) {
+  return (
+    <Page size="A4" style={s.portada}>
+      <View style={{ position: "relative", width: ANCHO, height: ALTO - 1 }}>
         <PdfImage src={jpg(foto)} style={s.fondo} />
         <Degradado desde={0} hasta={160} opacidadMax={0.7} invertido />
         <Degradado desde={260} hasta={ALTO - 1} opacidadMax={0.96} />
@@ -194,14 +211,25 @@ function Portada({
         </View>
 
         <View style={{ position: "absolute", left: MARGEN, right: MARGEN, bottom: 54 }}>
-          <View style={[s.chip, { backgroundColor: "rgba(255,90,31,0.16)", borderWidth: 1, borderColor: ACENTO }]}>
-            <View style={s.punto} />
-            <Text style={{ fontFamily: "Mono", fontSize: 7.5, letterSpacing: 1.8, color: ACENTO, textTransform: "uppercase" }}>
-              {chip}
-            </Text>
+          <View
+            style={{
+              flexDirection: "row",
+              alignItems: "center",
+              alignSelf: "flex-start",
+              gap: 6,
+              borderRadius: 999,
+              paddingVertical: 5,
+              paddingHorizontal: 11,
+              backgroundColor: "rgba(255,90,31,0.16)",
+              borderWidth: 1,
+              borderColor: ACENTO,
+            }}
+          >
+            <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: ACENTO }} />
+            <Text style={{ fontFamily: "Mono", fontSize: 7.5, letterSpacing: 1.8, color: ACENTO, textTransform: "uppercase" }}>{chip}</Text>
           </View>
 
-          <Text style={[s.display, { fontSize: 50, marginTop: 14, color: BLANCO }]}>{titulo}</Text>
+          <Text style={{ fontFamily: "Display", textTransform: "uppercase", lineHeight: 0.98, fontSize: 50, marginTop: 14, color: BLANCO }}>{titulo}</Text>
           <Text style={{ fontSize: 12, marginTop: 14, color: "#d4d4d8", maxWidth: 420, lineHeight: 1.55 }}>{entrada}</Text>
 
           <View style={{ flexDirection: "row", flexWrap: "wrap", marginTop: 22, gap: 8 }}>
@@ -209,10 +237,10 @@ function Portada({
               <View
                 key={k}
                 style={{
-                  width: (ANCHO - MARGEN * 2 - 8) / 2,
+                  width: (UTIL - 8) / 2,
                   backgroundColor: "rgba(24,24,27,0.85)",
                   borderWidth: 0.8,
-                  borderColor: "#3f3f46",
+                  borderColor: BORDE_OSCURO,
                   borderRadius: 10,
                   paddingVertical: 10,
                   paddingHorizontal: 13,
@@ -230,146 +258,155 @@ function Portada({
   );
 }
 
-// ───────────── Bloques de contenido ─────────────
+// ───────────── Página: el seminario (común a los dos PDF) ─────────────
 
-function Dinamica({ r }: { r: Recursos }) {
-  const dias = [
-    {
-      img: r.dia1,
-      n: "Día 1",
-      titulo: "Teoría del color, a fondo",
-      texto: "Todo lo que hay detrás de un buen color, explicado por Fede con ejemplos reales.",
-      temas: ["Paleta cromática", "Fusión de colores", "Voltajes", "Agujas", "Calcos", "Materiales"],
-    },
-    {
-      img: r.dia2,
-      n: "Día 2",
-      titulo: "Retrato a color en piel sintética",
-      texto:
-        "Práctica completamente guiada y con asistencia en todo momento. Fede estará mano a mano contigo para que mejores tu nivel todo lo posible.",
-      temas: ["Práctica guiada", "Mano a mano", "Corrección en directo"],
-    },
-  ];
+const TEMAS_DIA_1: [string, string][] = [
+  ["Paleta cromática", "Cómo construir la paleta de cada pieza y elegir tonos que funcionen en la piel."],
+  ["Fusión de colores", "Transiciones y degradados limpios entre colores, sin manchas ni parches."],
+  ["Voltajes", "Cómo ajustar la máquina según la zona, la aguja y el efecto que buscas."],
+  ["Agujas", "Qué configuración usar en cada momento: líneas, rellenos, sombras y detalle."],
+  ["Calcos", "Preparar y colocar el diseño para que la pieza funcione sobre el cuerpo."],
+  ["Materiales", "Tintas, cartuchos y todo lo que influye en el resultado y en la curación."],
+];
+
+function PaginaSeminario({ pie }: { pie: string }) {
   return (
-    <View wrap={false}>
-      <Titulo pre="Dos días intensivos" titulo="Dinámica del seminario" />
-      <View style={{ flexDirection: "row", gap: 12, marginTop: 14 }}>
-        {dias.map((d) => (
-          <View key={d.n} style={{ flex: 1, backgroundColor: CLARO, borderRadius: 14, overflow: "hidden" }}>
-            <View>
-              <PdfImage src={jpg(d.img)} style={{ width: "100%", height: 112, objectFit: "cover" }} />
-              <View
-                style={{
-                  position: "absolute",
-                  top: 10,
-                  left: 10,
-                  backgroundColor: ACENTO,
-                  borderRadius: 999,
-                  paddingVertical: 3,
-                  paddingHorizontal: 9,
-                }}
-              >
-                <Text style={{ fontFamily: "Mono", fontSize: 7.5, letterSpacing: 1.6, color: NEGRO, textTransform: "uppercase" }}>
-                  {d.n}
-                </Text>
-              </View>
+    <Page size="A4" style={s.pagina}>
+      <Cabecera
+        pre="El seminario"
+        titulo={"Dos días de técnica,\nmano a mano"}
+        entrada="Un fin de semana intensivo en el estudio de Fede, en un grupo de 5 tatuadores de nivel parecido. Nos centramos en el aspecto más técnico del tatuaje a color: lo que solo se consigue con alguien con experiencia a tu lado, no con un tutorial."
+      />
+
+      {/* Día 1 */}
+      <View wrap={false} style={{ backgroundColor: NEGRO, borderRadius: 16, padding: 18 }}>
+        <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
+          <Text style={{ fontFamily: "Mono", fontSize: 7.5, letterSpacing: 1.8, color: ACENTO, textTransform: "uppercase" }}>Día 1 · Teoría</Text>
+          <Text style={{ fontFamily: "Mono", fontSize: 7, letterSpacing: 1.4, color: GRIS_CLARO, textTransform: "uppercase" }}>
+            {SEMINARIO.horarioCorto}
+          </Text>
+        </View>
+        <Text style={[s.h3, { fontSize: 15, color: BLANCO, marginTop: 6 }]}>Teoría del color, a fondo</Text>
+        <Text style={{ color: "#d4d4d8", marginTop: 5 }}>
+          Fede explica todo lo que hay detrás de un buen tatuaje a color, con ejemplos reales de su trabajo y
+          resolviendo las dudas de cada alumno.
+        </Text>
+        <View style={{ flexDirection: "row", flexWrap: "wrap", marginTop: 12, gap: 8 }}>
+          {TEMAS_DIA_1.map(([t, d]) => (
+            <View key={t} style={{ width: (UTIL - 36 - 16) / 3, backgroundColor: NEGRO_2, borderRadius: 10, padding: 10 }}>
+              <View style={{ width: 14, height: 2.5, backgroundColor: ACENTO, marginBottom: 6 }} />
+              <Text style={{ fontWeight: 700, fontSize: 9.5, color: BLANCO }}>{t}</Text>
+              <Text style={{ fontSize: 8, color: GRIS_CLARO, marginTop: 2, lineHeight: 1.4 }}>{d}</Text>
             </View>
-            <View style={{ padding: 13 }}>
-              <Text style={{ fontFamily: "Display", fontSize: 12.5, textTransform: "uppercase", lineHeight: 1.1 }}>{d.titulo}</Text>
-              <Text style={{ marginTop: 6, fontSize: 9.5, color: "#3f3f46" }}>{d.texto}</Text>
-              <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 4, marginTop: 9 }}>
-                {d.temas.map((t) => (
-                  <Text
-                    key={t}
-                    style={{
-                      fontSize: 7.5,
-                      fontWeight: 600,
-                      backgroundColor: BLANCO,
-                      borderRadius: 999,
-                      paddingVertical: 2.5,
-                      paddingHorizontal: 7,
-                      borderWidth: 0.6,
-                      borderColor: "#d4d4d8",
-                    }}
-                  >
-                    {t}
-                  </Text>
-                ))}
-              </View>
-            </View>
-          </View>
-        ))}
+          ))}
+        </View>
       </View>
-    </View>
+
+      {/* Día 2 */}
+      <View wrap={false} style={{ marginTop: 10, backgroundColor: CLARO, borderRadius: 16, padding: 18 }}>
+        <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
+          <Text style={{ fontFamily: "Mono", fontSize: 7.5, letterSpacing: 1.8, color: ACENTO, textTransform: "uppercase" }}>Día 2 · Práctica</Text>
+          <Text style={{ fontFamily: "Mono", fontSize: 7, letterSpacing: 1.4, color: GRIS, textTransform: "uppercase" }}>{SEMINARIO.horarioCorto}</Text>
+        </View>
+        <Text style={[s.h3, { fontSize: 15, marginTop: 6 }]}>Retrato a color en piel sintética</Text>
+        <Text style={{ color: GRIS_TEXTO, marginTop: 5 }}>
+          Llevas a la práctica todo lo del primer día haciendo un retrato a color en piel sintética, completamente
+          guiado y con asistencia en todo momento.
+        </Text>
+        <View style={{ flexDirection: "row", gap: 8, marginTop: 12 }}>
+          {[
+            ["Mano a mano", "Fede está a tu lado durante toda la pieza para que mejores tu nivel todo lo posible."],
+            ["Corrección en directo", "Ves al momento qué cambiar en la máquina, la aguja o la mano, y por qué."],
+            ["Grupo de tu nivel", "Cinco alumnos de nivel parecido: nadie va perdido y nadie se aburre."],
+          ].map(([t, d]) => (
+            <View key={t} style={{ flex: 1, backgroundColor: BLANCO, borderRadius: 10, padding: 10 }}>
+              <View style={{ width: 14, height: 2.5, backgroundColor: ACENTO, marginBottom: 6 }} />
+              <Text style={{ fontWeight: 700, fontSize: 9.5 }}>{t}</Text>
+              <Text style={{ fontSize: 8, color: GRIS, marginTop: 2, lineHeight: 1.4 }}>{d}</Text>
+            </View>
+          ))}
+        </View>
+      </View>
+
+      <View wrap={false} style={{ marginTop: 10, flexDirection: "row", gap: 10 }}>
+        <View style={{ flex: 1, borderWidth: 0.8, borderColor: BORDE, borderRadius: 12, padding: 12 }}>
+          <Text style={[s.etiqueta, { color: ACENTO }]}>Horario</Text>
+          <Text style={{ fontWeight: 700, marginTop: 3 }}>{SEMINARIO.horarioCorto}, los dos días</Text>
+          <Text style={{ fontSize: 8.5, color: GRIS }}>Con una hora de descanso para comer.</Text>
+        </View>
+        <View style={{ flex: 1, borderWidth: 0.8, borderColor: BORDE, borderRadius: 12, padding: 12 }}>
+          <Text style={[s.etiqueta, { color: ACENTO }]}>Tú solo traes</Text>
+          <Text style={{ fontWeight: 700, marginTop: 3 }}>Tu máquina</Text>
+          <Text style={{ fontSize: 8.5, color: GRIS }}>Del resto nos encargamos nosotros, también de la piel sintética.</Text>
+        </View>
+      </View>
+      <Pie texto={pie} />
+    </Page>
   );
 }
 
-/** Página oscura del kit: maletín, valor, qué traer, regalo Inkprep y dudas */
+// ───────────── Página: kit (común a los dos PDF) ─────────────
+
 function PaginaKit({ r, enlaceDudas, pie }: { r: Recursos; enlaceDudas: string; pie: string }) {
-  const anchoKit = ANCHO - MARGEN * 2;
+  const contenido: [string, string][] = [
+    ["Agujas EZ", "Cartuchos de agujas para la práctica y para seguir trabajando después en tu estudio."],
+    ["Tintas Radiant y Hype", "Colores con los que trabajarás el retrato del segundo día."],
+    ["Productos Proton", "Material de Proton incluido en el lote de cada alumno."],
+    ["Es tuyo", "Lo usas durante el seminario y te lo llevas a casa al terminar."],
+  ];
   return (
     <Page size="A4" style={s.paginaOscura}>
-      <View style={{ paddingHorizontal: MARGEN, paddingTop: MARGEN }}>
-        <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "flex-end" }}>
-          <Titulo pre="Material incluido" titulo={"Tu kit de\nproductos"} oscuro />
-          <View style={{ backgroundColor: ACENTO, borderRadius: 14, paddingVertical: 9, paddingHorizontal: 14, alignItems: "flex-end" }}>
-            <Text style={{ fontFamily: "Mono", fontSize: 7, letterSpacing: 1.6, color: NEGRO, textTransform: "uppercase" }}>
-              Valorado en
-            </Text>
-            <Text style={{ fontFamily: "Display", fontSize: 26, color: NEGRO, lineHeight: 1 }}>{euros(VALOR_KIT)}</Text>
-          </View>
+      <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "flex-start" }}>
+        <Cabecera oscuro pre="Material incluido" titulo={"Tu kit de\nproductos"} />
+        <View style={{ backgroundColor: ACENTO, borderRadius: 14, paddingVertical: 9, paddingHorizontal: 14, alignItems: "flex-end" }}>
+          <Text style={{ fontFamily: "Mono", fontSize: 7, letterSpacing: 1.6, color: NEGRO, textTransform: "uppercase" }}>Valorado en</Text>
+          <Text style={{ fontFamily: "Display", fontSize: 26, color: NEGRO, lineHeight: 1 }}>{euros(VALOR_KIT)}</Text>
         </View>
-
-        <PdfImage src={jpg(r.kit)} style={{ width: anchoKit, height: anchoKit / 1.4, marginTop: 16, borderRadius: 16 }} />
-
-        <Text style={{ fontSize: 11.5, marginTop: 14, color: "#d4d4d8" }}>
-          Cada alumno recibe un <Text style={{ fontWeight: 700, color: BLANCO }}>kit de productos de Proton, EZ, Hype y Radiant</Text>:
-          trabajas con él durante el seminario y te lo llevas a casa.
-        </Text>
-
-        <View style={{ flexDirection: "row", gap: 10, marginTop: 16 }}>
-          <View style={{ flex: 1, borderWidth: 0.8, borderColor: "#3f3f46", borderRadius: 12, padding: 13 }}>
-            <Text style={[s.etiqueta, { color: ACENTO }]}>Tú solo traes</Text>
-            <Text style={{ fontFamily: "Display", fontSize: 15, marginTop: 5, textTransform: "uppercase", color: BLANCO }}>Tu máquina</Text>
-            <Text style={{ fontSize: 9, marginTop: 4, color: GRIS_CLARO }}>
-              Del resto nos encargamos nosotros, también de la piel sintética para la práctica.
-            </Text>
-          </View>
-          <View style={{ flex: 1, backgroundColor: NEGRO_2, borderRadius: 12, padding: 13 }}>
-            <Text style={[s.etiqueta, { color: ACENTO }]}>Regalo</Text>
-            <Text style={{ fontFamily: "Display", fontSize: 15, marginTop: 5, textTransform: "uppercase", color: BLANCO }}>
-              1 mes gratis de Inkprep
-            </Text>
-            <Text style={{ fontSize: 9, marginTop: 4, color: GRIS_CLARO }}>
-              La app para tatuadores. En el seminario te daremos tu código personal.
-            </Text>
-          </View>
-        </View>
-
-        <Link
-          src={enlaceDudas}
-          style={{
-            marginTop: 16,
-            flexDirection: "row",
-            justifyContent: "space-between",
-            alignItems: "center",
-            borderRadius: 999,
-            backgroundColor: CLARO,
-            paddingVertical: 10,
-            paddingLeft: 18,
-            paddingRight: 10,
-            textDecoration: "none",
-          }}
-        >
-          <View>
-            <Text style={{ fontSize: 10.5, fontWeight: 700, color: NEGRO }}>¿Tienes dudas? Escríbenos</Text>
-            <Text style={{ fontSize: 8, color: GRIS }}>Los emails no admiten respuesta · {web()}/dudas</Text>
-          </View>
-          <View style={{ backgroundColor: NEGRO, borderRadius: 999, width: 26, height: 26, alignItems: "center", justifyContent: "center" }}>
-            <Text style={{ color: ACENTO, fontSize: 13, fontWeight: 700 }}>→</Text>
-          </View>
-        </Link>
       </View>
+
+      <PdfImage src={jpg(r.kit)} style={{ width: UTIL, height: UTIL / 1.6, borderRadius: 16 }} />
+
+      <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8, marginTop: 12 }}>
+        {contenido.map(([t, d]) => (
+          <View key={t} style={{ width: (UTIL - 8) / 2, backgroundColor: NEGRO_2, borderRadius: 12, padding: 12 }}>
+            <View style={{ width: 14, height: 2.5, backgroundColor: ACENTO, marginBottom: 6 }} />
+            <Text style={{ fontWeight: 700, fontSize: 10, color: BLANCO }}>{t}</Text>
+            <Text style={{ fontSize: 8.5, color: GRIS_CLARO, marginTop: 2 }}>{d}</Text>
+          </View>
+        ))}
+      </View>
+
+      <View style={{ marginTop: 10, borderWidth: 0.8, borderColor: ACENTO, borderRadius: 12, padding: 12, flexDirection: "row", alignItems: "center", gap: 12 }}>
+        <Text style={{ fontFamily: "Display", fontSize: 20, color: ACENTO }}>+1</Text>
+        <View style={{ flex: 1 }}>
+          <Text style={{ fontWeight: 700, fontSize: 10, color: BLANCO }}>Regalo: 1 mes gratis de Inkprep</Text>
+          <Text style={{ fontSize: 8.5, color: GRIS_CLARO }}>La app para tatuadores. En el seminario te daremos tu código personal.</Text>
+        </View>
+      </View>
+
+      <Link
+        src={enlaceDudas}
+        style={{
+          marginTop: 14,
+          flexDirection: "row",
+          justifyContent: "space-between",
+          alignItems: "center",
+          borderRadius: 999,
+          backgroundColor: CLARO,
+          paddingVertical: 9,
+          paddingLeft: 18,
+          paddingRight: 9,
+          textDecoration: "none",
+        }}
+      >
+        <View>
+          <Text style={{ fontSize: 10.5, fontWeight: 700, color: NEGRO }}>¿Tienes dudas? Escríbenos</Text>
+          <Text style={{ fontSize: 8, color: GRIS }}>Los emails no admiten respuesta · {web()}/dudas</Text>
+        </View>
+        <View style={{ backgroundColor: NEGRO, borderRadius: 999, width: 26, height: 26, alignItems: "center", justifyContent: "center" }}>
+          <Text style={{ color: ACENTO, fontSize: 13, fontWeight: 700 }}>→</Text>
+        </View>
+      </Link>
       <Pie oscuro texto={pie} />
     </Page>
   );
@@ -379,6 +416,12 @@ function PaginaKit({ r, enlaceDudas, pie }: { r: Recursos; enlaceDudas: string; 
 
 function PreReservada({ nombre, fechas, enlaceDudas, r }: DatosPdf & { r: Recursos }) {
   const pie = "Plaza pre-reservada";
+  const pasos: [string, string, boolean][] = [
+    ["Solicitud enviada", "Hecho", true],
+    ["Fede revisa tu trabajo", "Ahora", false],
+    ["Respuesta por WhatsApp", "Máx. 24 h", false],
+    ["Confirmas tu plaza", "Por email", false],
+  ];
   return (
     <Document title={`Plaza pre-reservada · Seminario Fede Gas · ${nombre}`} author="Fede Gas" language="es">
       <Portada
@@ -395,72 +438,82 @@ function PreReservada({ nombre, fechas, enlaceDudas, r }: DatosPdf & { r: Recurs
       />
 
       <Page size="A4" style={s.pagina}>
-        <View style={{ paddingHorizontal: MARGEN, paddingTop: MARGEN }}>
-          <View style={{ flexDirection: "row", gap: 18 }}>
-            <PdfImage src={jpg(r.fede)} style={{ width: 160, height: 180, borderRadius: 14, objectFit: "cover" }} />
-            <View style={{ flex: 1, justifyContent: "space-between" }}>
-              <View>
-                <Titulo pre="Siguiente paso" titulo={"Fede está\nrevisando\ntu trabajo"} />
-                <Text style={{ marginTop: 10, fontSize: 10.5, color: "#3f3f46" }}>
-                  Mira tu portfolio personalmente para conocer tu nivel y preparar el mejor seminario posible para ti y
-                  para tu grupo.
-                </Text>
-              </View>
-              <View style={{ flexDirection: "row", gap: 14 }}>
-                {[
-                  ["+20", "años tatuando"],
-                  ["+20", "premios internac."],
-                  ["Jurado", "en convenciones"],
-                ].map(([d, t]) => (
-                  <View key={t}>
-                    <Text style={{ fontFamily: "Display", fontSize: 17, color: ACENTO }}>{d}</Text>
-                    <Text style={{ fontSize: 7.5, color: GRIS }}>{t}</Text>
-                  </View>
-                ))}
-              </View>
-            </View>
-          </View>
+        <Cabecera pre="Qué pasa ahora" titulo="Tu solicitud, paso a paso" />
 
-          <View
-            style={{
-              marginTop: 14,
-              backgroundColor: NEGRO,
-              borderRadius: 14,
-              paddingVertical: 14,
-              paddingHorizontal: 18,
-              flexDirection: "row",
-              alignItems: "center",
-              gap: 16,
-            }}
-          >
-            <View style={{ borderRightWidth: 0.8, borderRightColor: "#3f3f46", paddingRight: 16 }}>
-              <Text style={{ fontFamily: "Mono", fontSize: 7, letterSpacing: 1.6, color: GRIS_CLARO, textTransform: "uppercase" }}>
-                Máximo
+        {/* Línea de pasos */}
+        <View style={{ flexDirection: "row", gap: 6, marginBottom: 14 }}>
+          {pasos.map(([t, c, hecho], i) => (
+            <View
+              key={t}
+              style={{
+                flex: 1,
+                borderRadius: 10,
+                padding: 10,
+                backgroundColor: hecho ? NEGRO : i === 1 ? "#fff1eb" : CLARO,
+                borderWidth: i === 1 ? 0.8 : 0,
+                borderColor: ACENTO,
+              }}
+            >
+              <Text style={{ fontFamily: "Display", fontSize: 14, color: hecho ? ACENTO : i === 1 ? ACENTO : GRIS_CLARO }}>{`0${i + 1}`}</Text>
+              <Text style={{ fontWeight: 700, fontSize: 9, marginTop: 4, color: hecho ? BLANCO : NEGRO, lineHeight: 1.25 }}>{t}</Text>
+              <Text style={{ fontFamily: "Mono", fontSize: 6.5, letterSpacing: 1.2, marginTop: 4, textTransform: "uppercase", color: hecho ? GRIS_CLARO : GRIS }}>
+                {hecho ? `✓ ${c}` : c}
               </Text>
-              <Text style={{ fontFamily: "Display", fontSize: 30, color: ACENTO, lineHeight: 1 }}>24 H</Text>
             </View>
-            <Text style={{ flex: 1, fontSize: 11, color: CLARO }}>
-              En un máximo de 24 horas <Text style={{ fontWeight: 700, color: BLANCO }}>te escribimos por WhatsApp</Text> para
-              decirte si has entrado. Si es que sí, te llegará un email con cómo confirmar tu plaza.
-            </Text>
-          </View>
-
-          <View style={{ marginTop: 18 }}>
-            <Dinamica r={r} />
-          </View>
-
-          <View wrap={false} style={{ marginTop: 14 }}>
-            <Text style={s.marca}>Trabajos de Fede</Text>
-            <View style={{ flexDirection: "row", gap: 8, marginTop: 8 }}>
-              {[r.mini01, r.mini02, r.mini03, r.mini07].map((img, i) => (
-                <PdfImage key={i} src={jpg(img)} style={{ flex: 1, height: 84, borderRadius: 10, objectFit: "cover" }} />
-              ))}
-            </View>
-          </View>
+          ))}
         </View>
+
+        <Bloque n="01" titulo="Fede revisa tu trabajo personalmente">
+          <View style={{ flexDirection: "row", gap: 12, alignItems: "flex-start" }}>
+            <View style={{ flex: 1 }}>
+              <Parrafo>
+                Fede mira tu portfolio para conocer tu nivel, tus puntos fuertes y lo que más te conviene trabajar. Con
+                eso forma grupos de 5 tatuadores de nivel parecido y prepara el seminario para que cada alumno avance
+                todo lo posible.
+              </Parrafo>
+              <Parrafo mt={4}>
+                <Text style={s.negrita}>+20 años tatuando</Text> · <Text style={s.negrita}>+20 premios internacionales</Text> ·{" "}
+                <Text style={s.negrita}>jurado en convenciones</Text>.
+              </Parrafo>
+            </View>
+            <PdfImage src={jpg(r.fede)} style={{ width: 64, height: 64, borderRadius: 32, objectFit: "cover" }} />
+          </View>
+        </Bloque>
+
+        <Bloque n="02" titulo="Respuesta en menos de 24 horas, por WhatsApp">
+          <Parrafo>
+            En un máximo de 24 horas te escribiremos al teléfono que nos diste para decirte si has entrado. Si es que
+            sí, te llegará además un email con la confirmación y los pasos para asegurar tu plaza.
+          </Parrafo>
+        </Bloque>
+
+        <Bloque n="03" titulo="Fecha, horario y lugar">
+          <Dato k="Fecha" v={fechas} />
+          <Dato k="Horario" v={`${SEMINARIO.horarioCorto} los dos días, con una hora de descanso para comer`} />
+          <Dato k="Lugar" v="Estudio de Fede Gas, Dos Hermanas (Sevilla). La dirección exacta te la enviamos al confirmar tu plaza." />
+        </Bloque>
+
+        <Bloque n="04" titulo={`Tarifa: ${euros(SEMINARIO.tarifa)}`}>
+          <Parrafo>
+            Incluye los dos días de seminario, el material para la práctica y tu kit de productos valorado en{" "}
+            {euros(VALOR_KIT)}. Si entras, aseguras la plaza con una reserva y el resto se paga al llegar: te lo
+            explicamos todo en el email de confirmación.
+          </Parrafo>
+        </Bloque>
+
+        <Bloque n="05" titulo="¿Tienes dudas?">
+          <Parrafo>
+            Los emails que te enviamos no admiten respuesta. Escríbenos desde{" "}
+            <Link src={enlaceDudas} style={{ color: ACENTO, fontWeight: 700, textDecoration: "none" }}>
+              {web()}/dudas
+            </Link>{" "}
+            y te contestaremos lo antes posible.
+          </Parrafo>
+        </Bloque>
         <Pie texto={pie} />
       </Page>
 
+      <PaginaSeminario pie={pie} />
       <PaginaKit r={r} enlaceDudas={enlaceDudas} pie={pie} />
     </Document>
   );
@@ -470,16 +523,7 @@ function PreReservada({ nombre, fechas, enlaceDudas, r }: DatosPdf & { r: Recurs
 
 function Confirmada({ nombre, fechas, enlaceDudas, limiteReserva, r }: DatosPdfConfirmada & { r: Recursos }) {
   const pie = "Plaza confirmada";
-  const lugar = SEMINARIO.direccion ?? "Dos Hermanas (Sevilla) · ubicación exacta por WhatsApp";
-  const pasos = [
-    {
-      cuando: "Hoy",
-      titulo: `Reserva de ${euros(SEMINARIO.reserva)} por Bizum`,
-      texto: `Antes del ${limiteReserva}. Si en ${SEMINARIO.diasReserva} días no la recibimos, la plaza se libera.`,
-    },
-    { cuando: "Al llegar", titulo: `${euros(SEMINARIO.restoAlLlegar)} en persona`, texto: "El resto de la tarifa se paga el primer día del seminario." },
-    { cuando: "Si cancelas", titulo: `Te devolvemos ${euros(SEMINARIO.devolucionCancelacion)}`, texto: "El 50 % de la reserva." },
-  ];
+  const direccion = SEMINARIO.direccion ?? "Dos Hermanas (Sevilla). Te enviaremos la ubicación exacta por WhatsApp.";
   return (
     <Document title={`Plaza confirmada · Seminario Fede Gas · ${nombre}`} author="Fede Gas" language="es">
       <Portada
@@ -490,62 +534,70 @@ function Confirmada({ nombre, fechas, enlaceDudas, limiteReserva, r }: DatosPdfC
         datos={[
           ["Fecha", fechas],
           ["Horario", `${SEMINARIO.horarioCorto} · 1 h para comer`],
-          ["Dirección", lugar],
+          ["Dirección", SEMINARIO.direccion ?? "Dos Hermanas (Sevilla)"],
           ["Tarifa", euros(SEMINARIO.tarifa)],
         ]}
       />
 
       <Page size="A4" style={s.pagina}>
-        <View style={{ paddingHorizontal: MARGEN, paddingTop: MARGEN }}>
-          <Titulo pre={`Tienes ${SEMINARIO.diasReserva} días`} titulo="Reserva tu plaza" />
+        <Cabecera
+          pre={`Tienes ${SEMINARIO.diasReserva} días`}
+          titulo="Asegura tu plaza"
+          entrada={`Tu plaza queda guardada ${SEMINARIO.diasReserva} días. Para asegurarla, haz la reserva por Bizum con estos datos:`}
+        />
 
-          {/* Tarjeta de pago */}
-          <View style={{ marginTop: 16, backgroundColor: NEGRO, borderRadius: 18, overflow: "hidden", flexDirection: "row" }}>
-            <View style={{ flex: 1, padding: 18 }}>
-              <Text style={[s.etiqueta, { color: GRIS_CLARO }]}>Bizum al número</Text>
-              <Text style={{ fontFamily: "Display", fontSize: 28, color: BLANCO, marginTop: 4, letterSpacing: 1, lineHeight: 1.15 }}>{SEMINARIO.bizum}</Text>
-              <Text style={[s.etiqueta, { color: GRIS_CLARO, marginTop: 10 }]}>Concepto</Text>
-              <Text style={{ fontSize: 13, fontWeight: 700, color: BLANCO, marginTop: 2 }}>{SEMINARIO.conceptoBizum(nombre)}</Text>
-              <Text style={[s.etiqueta, { color: GRIS_CLARO, marginTop: 10 }]}>Antes del</Text>
-              <Text style={{ fontSize: 13, fontWeight: 700, color: ACENTO, marginTop: 2 }}>{limiteReserva}</Text>
-            </View>
-            <View style={{ width: 165, backgroundColor: ACENTO, padding: 22, justifyContent: "space-between" }}>
-              <Text style={{ fontFamily: "Mono", fontSize: 7, letterSpacing: 1.6, color: NEGRO, textTransform: "uppercase" }}>Reserva</Text>
-              <Text style={{ fontFamily: "Display", fontSize: 36, color: NEGRO, lineHeight: 1 }}>{euros(SEMINARIO.reserva)}</Text>
-              <Text style={{ fontSize: 8.5, color: NEGRO }}>de {euros(SEMINARIO.tarifa)} en total</Text>
-            </View>
+        {/* Tarjeta de pago */}
+        <View wrap={false} style={{ backgroundColor: NEGRO, borderRadius: 18, overflow: "hidden", flexDirection: "row" }}>
+          <View style={{ flex: 1, padding: 18 }}>
+            <Text style={[s.etiqueta, { color: GRIS_CLARO }]}>Bizum al número</Text>
+            <Text style={{ fontFamily: "Display", fontSize: 28, color: BLANCO, marginTop: 4, letterSpacing: 1, lineHeight: 1.15 }}>{SEMINARIO.bizum}</Text>
+            <Text style={[s.etiqueta, { color: GRIS_CLARO, marginTop: 10 }]}>Concepto</Text>
+            <Text style={{ fontSize: 13, fontWeight: 700, color: BLANCO, marginTop: 2 }}>{SEMINARIO.conceptoBizum(nombre)}</Text>
+            <Text style={[s.etiqueta, { color: GRIS_CLARO, marginTop: 10 }]}>Antes del</Text>
+            <Text style={{ fontSize: 13, fontWeight: 700, color: ACENTO, marginTop: 2 }}>{limiteReserva}</Text>
           </View>
+          <View style={{ width: 165, backgroundColor: ACENTO, padding: 18, justifyContent: "space-between" }}>
+            <Text style={{ fontFamily: "Mono", fontSize: 7, letterSpacing: 1.6, color: NEGRO, textTransform: "uppercase" }}>Reserva</Text>
+            <Text style={{ fontFamily: "Display", fontSize: 36, color: NEGRO, lineHeight: 1 }}>{euros(SEMINARIO.reserva)}</Text>
+            <Text style={{ fontSize: 8.5, color: NEGRO }}>de {euros(SEMINARIO.tarifa)} en total</Text>
+          </View>
+        </View>
 
-          {/* Pasos del pago */}
-          <View style={{ marginTop: 10 }}>
-            {pasos.map((p, i) => (
-              <View
-                key={p.cuando}
-                style={{
-                  flexDirection: "row",
-                  paddingVertical: 7,
-                  borderBottomWidth: i < pasos.length - 1 ? 0.6 : 0,
-                  borderBottomColor: "#e4e4e7",
-                }}
-              >
-                <View style={{ width: 92 }}>
-                  <Text style={[s.etiqueta, { color: ACENTO }]}>{p.cuando}</Text>
-                </View>
-                <View style={{ flex: 1 }}>
-                  <Text style={{ fontWeight: 700, fontSize: 11 }}>{p.titulo}</Text>
-                  <Text style={{ fontSize: 9.5, color: "#52525b" }}>{p.texto}</Text>
-                </View>
-              </View>
-            ))}
-          </View>
-
-          <View style={{ marginTop: 16 }}>
-            <Dinamica r={r} />
-          </View>
+        <View style={{ marginTop: 14 }}>
+          <Bloque n="01" titulo={`Reserva de ${euros(SEMINARIO.reserva)} por Bizum`}>
+            <Parrafo>
+              Hazla antes del <Text style={s.negrita}>{limiteReserva}</Text> con el concepto{" "}
+              <Text style={s.negrita}>«{SEMINARIO.conceptoBizum(nombre)}»</Text>. Si en {SEMINARIO.diasReserva} días no
+              la recibimos, la plaza se libera para la siguiente persona.
+            </Parrafo>
+          </Bloque>
+          <Bloque n="02" titulo={`${euros(SEMINARIO.restoAlLlegar)} en persona, al llegar`}>
+            <Parrafo>El resto de la tarifa se paga el primer día del seminario, al llegar al estudio.</Parrafo>
+          </Bloque>
+          <Bloque n="03" titulo="Si no puedes venir">
+            <Parrafo>
+              Si cancelas, te devolvemos el 50 % de la reserva: <Text style={s.negrita}>{euros(SEMINARIO.devolucionCancelacion)}</Text>.
+            </Parrafo>
+          </Bloque>
+          <Bloque n="04" titulo="Dónde y cuándo">
+            <Dato k="Fecha" v={fechas} />
+            <Dato k="Horario" v={`${SEMINARIO.horarioCorto} los dos días, con una hora de descanso para comer`} />
+            <Dato k="Dirección" v={`Estudio de Fede Gas · ${direccion}`} />
+          </Bloque>
+          <Bloque n="05" titulo="¿Tienes dudas?">
+            <Parrafo>
+              Escríbenos desde{" "}
+              <Link src={enlaceDudas} style={{ color: ACENTO, fontWeight: 700, textDecoration: "none" }}>
+                {web()}/dudas
+              </Link>{" "}
+              y te contestaremos lo antes posible.
+            </Parrafo>
+          </Bloque>
         </View>
         <Pie texto={pie} />
       </Page>
 
+      <PaginaSeminario pie={pie} />
       <PaginaKit r={r} enlaceDudas={enlaceDudas} pie={pie} />
     </Document>
   );
