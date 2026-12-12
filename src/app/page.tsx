@@ -5,6 +5,7 @@ import { Contador, Revelar } from "@/components/animaciones";
 import { CtaFija } from "@/components/cta-fija";
 import { CtaFijaConPlazas, FechasPortada, PlazasBloque, PlazasPortada, WizardConPlazas } from "@/components/plazas";
 import { SolicitudWizard } from "@/components/solicitud-wizard";
+import { VideoCabecera } from "@/components/video-cabecera";
 import { DESCRIPCION, EDICION, INSTAGRAM_URL, SITE_URL, TITULO, VIDEO_PRESENTACION } from "@/lib/site";
 import fede from "../../public/fede.jpg";
 import grupo from "../../public/seminario-anterior.jpg";
@@ -83,12 +84,12 @@ const cifras = [
 const claves = [
   { dato: "1:1", titulo: "Hecho sobre tu portfolio", texto: "Fede revisa tu trabajo antes y prepara el seminario para ti." },
   { dato: "5", titulo: "Alumnos por grupo", texto: "Grupos reducidos y de tu nivel. Atención directa." },
-  { dato: "100%", titulo: "Técnica", texto: "Sin marketing ni redes. Solo oficio." },
+  { dato: "100%", titulo: "Técnica", texto: "Lo que solo se aprende con un tatuador experto al lado, no en un tutorial." },
 ];
 
 const noParaTi = [
   "Todavía no tatúas o estás empezando.",
-  "Buscas marketing, redes o gestión de estudio.",
+  "Buscas un curso online o un tutorial para ver desde casa.",
   "Prefieres un temario genérico igual para todos.",
 ];
 
@@ -141,8 +142,8 @@ const faq = [
     r: "No. Cada seminario se prepara a partir de los portfolios y de lo que cada alumno cuenta en su solicitud, y el peso de cada bloque se ajusta a lo que necesita.",
   },
   {
-    p: "¿Se habla de redes sociales o de cómo conseguir clientes?",
-    r: "No. Son dos días dedicados solo a la técnica de tatuaje: sin marketing, sin redes y sin gestión de estudio.",
+    p: "¿En qué se diferencia de un curso online?",
+    r: "Nos centramos en el aspecto más técnico del tatuaje: lo que solo puedes conseguir con alguien con experiencia a tu lado, viendo cómo trabaja y corrigiéndote en directo, y no con un tutorial. Dos días de oficio, de tatuador a tatuador.",
   },
 ];
 
@@ -269,19 +270,27 @@ export default function Home() {
 
       {/* ───────── PORTADA ───────── */}
       <section className="grano relative isolate flex min-h-[100svh] flex-col overflow-hidden bg-ink">
-        <Image
-          src={fede}
-          alt="Fede Gas, tatuador de color, en su estudio de Dos Hermanas (Sevilla)"
-          fill
-          priority
-          placeholder="blur"
-          sizes="100vw"
-          className="ken-burns -z-10 object-cover object-[50%_20%] sm:object-[70%_30%]"
-        />
+        {/* Montaje de tatuajes de Fede en bucle: vertical en móvil y horizontal desde sm.
+            La imagen de debajo hace de póster mientras carga el vídeo. */}
+        <picture>
+          <source media="(min-width: 640px)" srcSet="/cabecera/montaje-horizontal.jpg" />
+          <img src="/cabecera/montaje-vertical.jpg" alt="" className="absolute inset-0 -z-20 size-full object-cover" />
+        </picture>
+        <VideoCabecera className="absolute inset-0 -z-10 size-full object-cover motion-reduce:hidden" />
         <div className="absolute inset-0 -z-10 bg-gradient-to-t from-ink via-ink/70 to-ink/10 sm:bg-gradient-to-r sm:from-ink sm:via-ink/70 sm:to-transparent" />
 
         <header className="relative z-10 flex items-center justify-between px-5 pt-5 sm:px-10 sm:pt-8">
-          <span className="display text-base tracking-wide">Fede Gas</span>
+          <span className="flex items-center gap-3">
+            <Image
+              src={fede}
+              alt="Fede Gas"
+              width={44}
+              height={44}
+              priority
+              className="size-11 rounded-full object-cover object-[50%_20%] ring-2 ring-white/20"
+            />
+            <span className="display text-base tracking-wide">Fede Gas</span>
+          </span>
           <a href="#solicitar" className="chip-glass transition-colors hover:bg-white/20">
             Solicitar <span aria-hidden>→</span>
           </a>

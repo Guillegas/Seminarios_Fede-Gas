@@ -131,15 +131,6 @@ body {
 }
 
 /* Zoom lento de la foto de portada */
-.ken-burns {
-  animation: ken-burns 18s ease-out both;
-}
-@keyframes ken-burns {
-  from {
-    transform: scale(1.15);
-  }
-}
-
 /* Aparición al hacer scroll (la clase .visto la pone <Revelar />) */
 html.js [data-revelar] {
   opacity: 0;
@@ -215,7 +206,6 @@ details.faq[open]::details-content {
 @media (prefers-reduced-motion: reduce) {
   .paso-entrada,
   .sube,
-  .ken-burns,
   .marquee,
   .brillo::after,
   .live-dot::after {
