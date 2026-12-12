@@ -51,3 +51,12 @@ export const SEMINARIO = {
 };
 
 export const euros = (n: number) => `${n.toLocaleString("es-ES", { useGrouping: true })} €`;
+
+/** Datos legales del titular (privacidad y aviso legal) */
+export const TITULAR = {
+  nombre: "Federico Andújar Pérez",
+  nombreComercial: "Fede Gas",
+  nif: "48957416F",
+  domicilio: "Avenida España 57, 2.ª planta, oficina 53, Dos Hermanas (Sevilla)",
+  email: "gastattooestudio@gmail.com",
+};

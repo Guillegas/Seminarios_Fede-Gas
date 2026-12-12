@@ -685,6 +685,9 @@ export default function Home() {
             <Link href="/privacidad" className="label underline underline-offset-4 hover:text-bone">
               Privacidad
             </Link>
+            <Link href="/aviso-legal" className="label underline underline-offset-4 hover:text-bone">
+              Aviso legal
+            </Link>
           </span>
         </div>
         <div className="mx-auto mt-6 max-w-6xl">
