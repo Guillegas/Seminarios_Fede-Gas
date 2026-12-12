@@ -1,8 +1,8 @@
 import "server-only";
 import { Resend } from "resend";
 import { enlaceDudas } from "@/lib/enlace-personal";
-import { generarPdf } from "@/lib/pdf";
-import { INSTAGRAM_URL, SITE_URL } from "@/lib/site";
+import { generarPdf, generarPdfConfirmada } from "@/lib/pdf";
+import { INSTAGRAM_URL, SEMINARIO, SITE_URL, euros } from "@/lib/site";
 
 // Todos los emails salen de una dirección sin respuesta: las dudas se envían desde /dudas.
 const REMITENTE = process.env.EMAIL_FROM ?? "Fede Gas Tattoo <no-reply@fedegastattoo.com>";
@@ -57,29 +57,53 @@ type Confirmacion = {
   solicitudId: number;
   nombre: string;
   email: string;
-  /** Fechas del fin de semana con plaza pre-reservada; null si va a lista de espera */
-  fechas: string | null;
+  /** Fechas del fin de semana, p. ej. "sábado 3 y domingo 4 de abril de 2027" */
+  fechas: string;
 };
 
-/** Email al solicitante con su PDF personalizado. Dos versiones: plaza pre-reservada o lista de espera. */
+/** Email 1 · Plaza pre-reservada: llega a todos los que envían la solicitud, con su PDF personalizado */
 export async function enviarConfirmacion({ solicitudId, nombre, email, fechas }: Confirmacion) {
   const dudas = enlaceDudas(solicitudId);
   const pdf = await generarPdf({ nombre, fechas, enlaceDudas: dudas });
 
-  const cuerpo = fechas
-    ? `<p style="margin:0 0 14px">Hola, ${esc(nombrePila(nombre))}:</p>
-<p style="margin:0 0 14px">Hemos recibido tu solicitud y te hemos guardado una plaza para el <strong>${esc(fechas)}</strong> mientras Fede revisa tu portfolio.</p>
-<p style="margin:0 0 14px">Te adjuntamos un PDF con todos los detalles del seminario. En cuanto revisemos tu solicitud te escribiremos para confirmar la plaza.</p>`
-    : `<p style="margin:0 0 14px">Hola, ${esc(nombrePila(nombre))}:</p>
-<p style="margin:0 0 14px">Hemos recibido tu solicitud. Las plazas del fin de semana abierto ya están cubiertas, así que te hemos apuntado en la <strong>lista de espera</strong>.</p>
-<p style="margin:0 0 14px">Te escribiremos en cuanto se libere una plaza o abramos un nuevo fin de semana. Mientras tanto, te adjuntamos un PDF con todos los detalles del seminario.</p>`;
+  const cuerpo = `<p style="margin:0 0 14px">Hola, ${esc(nombrePila(nombre))}:</p>
+<p style="margin:0 0 14px">Hemos recibido tu solicitud y te hemos guardado una plaza para el <strong>${esc(fechas)}</strong>.</p>
+<p style="margin:0 0 14px">Fede está revisando tu trabajo para preparar el mejor seminario posible. <strong>En un máximo de 24 horas te escribiremos por WhatsApp</strong> para decirte si has entrado.</p>
+<p style="margin:0 0 14px">Te adjuntamos un PDF con todos los detalles: horario, dinámica de los dos días, tarifa y qué tienes que traer.</p>`;
 
   await enviar({
     from: REMITENTE,
     to: email,
-    subject: fechas ? `Tu plaza para el seminario · ${fechas}` : "Tu solicitud para el seminario · lista de espera",
-    html: plantilla({ titulo: fechas ? "Plaza pre-reservada" : "Estás en la lista de espera", cuerpo, dudas }),
+    subject: `Plaza pre-reservada · Seminario Fede Gas · ${fechas}`,
+    html: plantilla({ titulo: "Plaza pre-reservada", cuerpo, dudas }),
     attachments: [{ filename: "Seminario-Fede-Gas.pdf", content: pdf }],
+  });
+}
+
+/** Email 2 · Plaza confirmada: lo envía Fede desde el panel. Incluye cómo pagar la reserva. */
+export async function enviarPlazaConfirmada(d: Confirmacion & { limiteReserva: string }) {
+  const dudas = enlaceDudas(d.solicitudId);
+  const pdf = await generarPdfConfirmada({ nombre: d.nombre, fechas: d.fechas, enlaceDudas: dudas, limiteReserva: d.limiteReserva });
+
+  const fila = (k: string, v: string) =>
+    `<tr><td style="padding:6px 12px 6px 0;font-size:11px;letter-spacing:1px;font-weight:bold;color:#71717a;text-transform:uppercase;white-space:nowrap">${k}</td><td style="padding:6px 0;font-weight:bold">${v}</td></tr>`;
+  const cuerpo = `<p style="margin:0 0 14px">¡Enhorabuena, ${esc(nombrePila(d.nombre))}!</p>
+<p style="margin:0 0 14px">Fede ha revisado tu trabajo y <strong>tienes plaza en el seminario del ${esc(d.fechas)}</strong>. Para asegurarla solo falta la reserva:</p>
+<table role="presentation" cellpadding="0" cellspacing="0" style="width:100%;background:#f4f4f5;border-radius:10px;padding:10px 16px;margin:0 0 16px">
+${fila("Reserva", euros(SEMINARIO.reserva) + " por Bizum")}
+${fila("Número", SEMINARIO.bizum)}
+${fila("Concepto", esc(SEMINARIO.conceptoBizum(d.nombre)))}
+${fila("Antes del", esc(d.limiteReserva))}
+</table>
+<p style="margin:0 0 14px">Tu plaza queda guardada ${SEMINARIO.diasReserva} días: si en ese plazo no recibimos la reserva, se libera. Los ${euros(SEMINARIO.restoAlLlegar)} restantes se pagan en persona al llegar.</p>
+<p style="margin:0 0 14px">En el PDF adjunto tienes todos los detalles: dirección, horario, dinámica de los dos días y qué tienes que traer.</p>`;
+
+  await enviar({
+    from: REMITENTE,
+    to: d.email,
+    subject: `Plaza confirmada · Seminario Fede Gas · ${d.fechas}`,
+    html: plantilla({ titulo: "Plaza confirmada", cuerpo, dudas }),
+    attachments: [{ filename: "Plaza-confirmada-Seminario-Fede-Gas.pdf", content: pdf }],
   });
 }
 

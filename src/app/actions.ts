@@ -6,7 +6,7 @@ import { after } from "next/server";
 import { db } from "@/db";
 import { ESTADOS_CON_PLAZA, finesSemana, solicitudes } from "@/db/schema";
 import { avisarInterno, enviarConfirmacion } from "@/lib/email";
-import { SITE_URL } from "@/lib/site";
+import { EDICION, SITE_URL } from "@/lib/site";
 import { TAG_PLAZAS, fechasLargas } from "@/lib/plazas";
 import {
   type CampoSolicitud,
@@ -38,7 +38,7 @@ export async function enviarSolicitud(
   }
 
   const datos = resultado.data;
-  let asignado: { id: number; fechas: string | null } | null = null;
+  let asignado: { id: number; fechas: string | null; fechasEmail: string } | null = null;
   try {
     asignado = await db.transaction(async (tx) => {
       // Bloqueamos los fines de semana abiertos para que dos solicitudes simultáneas no cojan la misma plaza
@@ -70,7 +70,10 @@ export async function enviarSolicitud(
           estado: finde ? "pendiente" : "espera",
         })
         .returning({ id: solicitudes.id });
-      return { id: nueva.id, fechas: finde ? fechasLargas(finde) : null };
+      // El email es el mismo aunque el finde esté lleno: se usa el primer finde abierto (o la edición por defecto)
+      const findeEmail = finde ?? abiertos[0];
+      const fechasEmail = findeEmail ? fechasLargas(findeEmail) : EDICION.texto;
+      return { id: nueva.id, fechas: finde ? fechasLargas(finde) : null, fechasEmail };
     });
     updateTag(TAG_PLAZAS);
   } catch (error) {
@@ -82,10 +85,10 @@ export async function enviarSolicitud(
     };
   }
 
-  const { id, fechas } = asignado;
+  const { id, fechas, fechasEmail } = asignado;
   // Los emails se envían después de responder: la solicitud ya está guardada y no bloqueamos al usuario
   after(async () => {
-    await enviarConfirmacion({ solicitudId: id, nombre: datos.nombre, email: datos.email, fechas }).catch((error) =>
+    await enviarConfirmacion({ solicitudId: id, nombre: datos.nombre, email: datos.email, fechas: fechasEmail }).catch((error) =>
       console.error("Error enviando confirmación", error),
     );
     await avisarInterno(

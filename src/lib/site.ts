@@ -29,3 +29,25 @@ export const DESCRIPCION =
  * { src: "/video/presentacion.mp4", poster: "/video/presentacion.jpg" }
  */
 export const VIDEO_PRESENTACION: { src: string; poster?: string } | null = null;
+
+/** Condiciones del seminario (PDF y emails). Acordadas con Fede el 12/12/2026. */
+export const SEMINARIO = {
+  horario: "De 10:00 a 18:00, con una hora de descanso para comer",
+  horarioCorto: "10:00–18:00",
+  tarifa: 1500,
+  reserva: 500,
+  restoAlLlegar: 1000,
+  /** Días para pagar la reserva desde que se envía la confirmación */
+  diasReserva: 7,
+  /** Lo que se devuelve de la reserva si el alumno cancela (50 %) */
+  devolucionCancelacion: 250,
+  bizum: "673 677 420",
+  conceptoBizum: (nombre: string) => `Reserva Seminario ${nombre}`,
+  /**
+   * Dirección completa del estudio: solo sale en el PDF de plaza confirmada.
+   * TODO: completar. Mientras sea null, el PDF dice que se envía la ubicación por WhatsApp.
+   */
+  direccion: null as string | null,
+};
+
+export const euros = (n: number) => `${n.toLocaleString("es-ES", { useGrouping: true })} €`;

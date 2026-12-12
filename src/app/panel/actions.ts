@@ -6,8 +6,9 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { db } from "@/db";
 import { ESTADOS_CON_PLAZA, consultas, estadoEnum, finesSemana, solicitudes } from "@/db/schema";
-import { enviarRespuestaDuda } from "@/lib/email";
-import { TAG_PLAZAS } from "@/lib/plazas";
+import { enviarPlazaConfirmada, enviarRespuestaDuda } from "@/lib/email";
+import { TAG_PLAZAS, fechasLargas } from "@/lib/plazas";
+import { SEMINARIO } from "@/lib/site";
 import { cerrarSesion, iniciarSesion, passwordCorrecta, requerirSesion } from "@/lib/session";
 
 export async function login(_prev: { error?: string }, formData: FormData): Promise<{ error?: string }> {
@@ -60,6 +61,48 @@ export async function actualizarSolicitud(id: number, formData: FormData) {
     .where(eq(solicitudes.id, id));
   updateTag(TAG_PLAZAS);
   redirect(`/panel/${id}?ok=1`);
+}
+
+/** Último día para pagar la reserva, p. ej. "sábado 19 de diciembre" */
+function limiteReserva(desde: Date) {
+  const limite = new Date(desde.getTime() + SEMINARIO.diasReserva * 24 * 60 * 60 * 1000);
+  return limite.toLocaleDateString("es-ES", { weekday: "long", day: "numeric", month: "long", timeZone: "Europe/Madrid" });
+}
+
+/** Envía el email de plaza confirmada (PDF 2) y marca la solicitud como confirmada */
+export async function enviarConfirmacionPlaza(id: number) {
+  await requerirSesion();
+  const s = await db.query.solicitudes.findFirst({ where: eq(solicitudes.id, id) });
+  if (!s) redirect("/panel");
+  if (!s.finSemanaId) redirect(`/panel/${id}?error=sinfinde`);
+  const finde = await db.query.finesSemana.findFirst({ where: eq(finesSemana.id, s.finSemanaId) });
+  if (!finde) redirect(`/panel/${id}?error=sinfinde`);
+
+  // Si no ocupaba plaza (lista de espera o descartado), comprobamos que quede hueco
+  if (!ESTADOS_CON_PLAZA.includes(s.estado)) {
+    const [{ n }] = await db
+      .select({ n: sql<number>`count(*)::int` })
+      .from(solicitudes)
+      .where(and(eq(solicitudes.finSemanaId, finde.id), inArray(solicitudes.estado, ESTADOS_CON_PLAZA)));
+    if (n >= finde.plazas) redirect(`/panel/${id}?error=lleno`);
+  }
+
+  const ahora = new Date();
+  try {
+    await enviarPlazaConfirmada({
+      solicitudId: s.id,
+      nombre: s.nombre,
+      email: s.email,
+      fechas: fechasLargas(finde),
+      limiteReserva: limiteReserva(ahora),
+    });
+  } catch (e) {
+    console.error("Error enviando plaza confirmada", e);
+    redirect(`/panel/${id}?error=envio`);
+  }
+  await db.update(solicitudes).set({ estado: "aceptado", confirmacionEnviadaAt: ahora }).where(eq(solicitudes.id, id));
+  updateTag(TAG_PLAZAS);
+  redirect(`/panel/${id}?enviada=1`);
 }
 
 export async function eliminarSolicitud(id: number) {

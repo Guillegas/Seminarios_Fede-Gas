@@ -35,6 +35,8 @@ export const solicitudes = pgTable("solicitudes", {
   estado: estadoEnum("estado").default("pendiente").notNull(),
   finSemanaId: integer("fin_semana_id").references(() => finesSemana.id, { onDelete: "set null" }),
   notas: text("notas"),
+  // Cuándo se envió el email de plaza confirmada (PDF 2); el plazo de la reserva cuenta desde aquí
+  confirmacionEnviadaAt: timestamp("confirmacion_enviada_at", { withTimezone: true }),
 });
 
 /** Dudas enviadas desde /dudas (los emails son sin respuesta: las dudas llegan por aquí) */

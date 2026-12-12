@@ -455,9 +455,9 @@ function Fin({
         "Si se libera una plaza o abrimos un nuevo fin de semana, te escribimos por email.",
       ]
     : [
-        "Fede revisa tu portfolio personalmente.",
-        "Te escribimos para confirmar tu plaza y contarte las condiciones.",
-        `Nos vemos el ${fechas ?? "fin de semana del seminario"} en Dos Hermanas.`,
+        "Fede revisa tu trabajo personalmente.",
+        "En un máximo de 24 horas te escribimos por WhatsApp para decirte si has entrado.",
+        `Si entras, te enviamos por email cómo reservar tu plaza para el ${fechas ?? "fin de semana del seminario"}.`,
       ];
 
   return (
@@ -469,7 +469,7 @@ function Fin({
       <p className="mt-6 text-[17px] leading-relaxed text-bone-dim">
         {enEspera
           ? "Las plazas de este fin de semana ya están cubiertas, pero tu solicitud está guardada. Te hemos enviado un email de confirmación."
-          : "Te hemos guardado una plaza mientras revisamos tu solicitud. Te hemos enviado un email de confirmación."}
+          : "Te hemos guardado una plaza mientras Fede revisa tu trabajo. Te hemos enviado un email con un PDF con todos los detalles."}
       </p>
       <ol className="mt-6 divide-y divide-line border-y border-line">
         {siguientes.map((t, i) => (

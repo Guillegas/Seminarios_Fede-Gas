@@ -26,6 +26,18 @@ export function enlacePortfolio(portfolio: string) {
   return `https://instagram.com/${limpio.replace(/^@/, "")}`;
 }
 
+/** Teléfono para wa.me: solo dígitos y con prefijo de país (si son 9 cifras españolas, se añade 34) */
+export function telefonoWhatsApp(telefono: string) {
+  let t = telefono.replace(/[^\d+]/g, "").replace(/^\+/, "").replace(/^00/, "");
+  if (/^[6789]\d{8}$/.test(t)) t = `34${t}`;
+  return t;
+}
+
+/** Enlace de WhatsApp con un mensaje ya escrito */
+export function enlaceWhatsApp(telefono: string, mensaje: string) {
+  return `https://wa.me/${telefonoWhatsApp(telefono)}?text=${encodeURIComponent(mensaje)}`;
+}
+
 export function formatearFecha(fecha: Date) {
   return fecha.toLocaleString("es-ES", {
     day: "2-digit",

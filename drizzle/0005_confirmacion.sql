@@ -1,0 +1,1 @@
+ALTER TABLE "solicitudes" ADD COLUMN "confirmacion_enviada_at" timestamp with time zone;
