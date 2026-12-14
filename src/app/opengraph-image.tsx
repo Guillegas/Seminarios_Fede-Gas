@@ -1,7 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { ImageResponse } from "next/og";
-import { EDICION } from "@/lib/site";
+import { edicionActual } from "@/lib/plazas";
 
 // Imagen que se ve al compartir el enlace en WhatsApp, Instagram, X…
 export const alt = "Seminario de tatuaje a color con Fede Gas en Sevilla";
@@ -9,6 +9,7 @@ export const size = { width: 1200, height: 630 };
 export const contentType = "image/png";
 
 export default async function Image() {
+  const ed = await edicionActual();
   const foto = await readFile(join(process.cwd(), "public/fede.jpg"));
   const src = `data:image/jpeg;base64,${foto.toString("base64")}`;
 
@@ -39,7 +40,7 @@ export default async function Image() {
               Grupos de 5
             </div>
             <div style={{ display: "flex", border: "2px solid #ff5a1f", color: "#ff5a1f", padding: "8px 18px" }}>
-              {EDICION.corto}
+              {ed.corto}
             </div>
           </div>
         </div>

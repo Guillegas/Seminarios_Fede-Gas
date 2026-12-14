@@ -21,7 +21,7 @@ export type CampoSolicitud = keyof z.infer<typeof solicitudSchema>;
 
 export type EstadoFormulario = {
   ok: boolean;
-  /** No quedaban plazas: la solicitud ha ido a la lista de espera */
+  /** Las plazas del finde anunciado ya estaban todas confirmadas al enviar */
   enEspera?: boolean;
   /** Fechas del fin de semana asignado */
   fechas?: string;

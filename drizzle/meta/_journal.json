@@ -43,6 +43,13 @@
       "when": 1797096700723,
       "tag": "0005_confirmacion",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1797240501231,
+      "tag": "0006_finde_actual",
+      "breakpoints": true
     }
   ]
 }

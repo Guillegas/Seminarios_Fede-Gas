@@ -10,7 +10,7 @@ export const SITE_URL = (
 
 export const INSTAGRAM_URL = "https://www.instagram.com/fede_gas_tattoo/";
 
-/** Primera fecha (textos estáticos y SEO). Las fechas y plazas en vivo salen de la tabla fines_semana (panel). */
+/** Solo de reserva por si no hay ningún fin de semana en la BD: las fechas reales salen del finde marcado como actual en el panel. */
 export const EDICION = {
   texto: "3 y 4 de abril de 2027",
   corto: "3–4 abril",

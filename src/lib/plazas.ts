@@ -3,6 +3,7 @@ import { and, asc, eq, inArray, sql } from "drizzle-orm";
 import { cacheLife, cacheTag } from "next/cache";
 import { db } from "@/db";
 import { ESTADOS_CON_PLAZA, finesSemana, solicitudes } from "@/db/schema";
+import { EDICION } from "@/lib/site";
 
 /** Etiqueta de caché: se invalida cada vez que cambian solicitudes o fines de semana */
 export const TAG_PLAZAS = "plazas";
@@ -14,14 +15,15 @@ export type FindeConPlazas = {
   fechaFin: string;
   plazas: number;
   abierto: boolean;
+  actual: boolean;
   ocupadas: number;
   libres: number;
 };
 
 export type Disponibilidad = {
-  /** Fin de semana al que irían las nuevas solicitudes (o el último abierto, si todo está lleno) */
+  /** Fin de semana que se anuncia: el marcado como actual en el panel */
   finde: FindeConPlazas | null;
-  /** No queda ninguna plaza libre en los fines de semana abiertos: lista de espera */
+  /** Todas sus plazas están confirmadas */
   completo: boolean;
 };
 
@@ -34,6 +36,7 @@ async function leerFindes(): Promise<FindeConPlazas[]> {
       fechaFin: finesSemana.fechaFin,
       plazas: finesSemana.plazas,
       abierto: finesSemana.abierto,
+      actual: finesSemana.actual,
       ocupadas: sql<number>`count(${solicitudes.id})::int`,
     })
     .from(finesSemana)
@@ -58,12 +61,20 @@ export async function disponibilidadPublica(): Promise<Disponibilidad> {
   cacheTag(TAG_PLAZAS);
   cacheLife("hours");
 
-  const abiertos = (await leerFindes()).filter((f) => f.abierto);
-  const conHueco = abiertos.find((f) => f.libres > 0);
-  return {
-    finde: conHueco ?? abiertos.at(-1) ?? null,
-    completo: !conHueco,
-  };
+  const todos = await leerFindes();
+  const abiertos = todos.filter((f) => f.abierto);
+  // El marcado como actual; si no hay ninguno, el primero abierto con hueco (o el último abierto)
+  const finde = todos.find((f) => f.actual) ?? abiertos.find((f) => f.libres > 0) ?? abiertos.at(-1) ?? null;
+  return { finde, completo: !finde || finde.libres === 0 };
+}
+
+export type Edicion = { texto: string; corto: string; inicio: string; fin: string };
+
+/** Fechas del finde actual para textos, SEO e imagen para compartir (con EDICION si no hay ninguno) */
+export async function edicionActual(): Promise<Edicion> {
+  const { finde } = await disponibilidadPublica();
+  if (!finde) return EDICION;
+  return { texto: fechasTexto(finde), corto: fechasCortas(finde), inicio: finde.fechaInicio, fin: finde.fechaFin };
 }
 
 const FECHA = (iso: string, opciones: Intl.DateTimeFormatOptions) =>
@@ -73,6 +84,13 @@ const FECHA = (iso: string, opciones: Intl.DateTimeFormatOptions) =>
 export function fechasLargas(f: Pick<FindeConPlazas, "fechaInicio" | "fechaFin">) {
   const ini = FECHA(f.fechaInicio, { weekday: "long", day: "numeric" });
   const fin = FECHA(f.fechaFin, { weekday: "long", day: "numeric", month: "long", year: "numeric" }).replace(",", "");
+  return `${ini} y ${fin}`;
+}
+
+/** "3 y 4 de abril de 2027" */
+export function fechasTexto(f: Pick<FindeConPlazas, "fechaInicio" | "fechaFin">) {
+  const ini = FECHA(f.fechaInicio, { day: "numeric" });
+  const fin = FECHA(f.fechaFin, { day: "numeric", month: "long", year: "numeric" });
   return `${ini} y ${fin}`;
 }
 

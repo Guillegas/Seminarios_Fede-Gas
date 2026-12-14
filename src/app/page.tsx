@@ -6,7 +6,8 @@ import { CtaFija } from "@/components/cta-fija";
 import { CtaFijaConPlazas, DisponibilidadFormulario, FechasPortada, PlazasBloque, PlazasPortada } from "@/components/plazas";
 import { SolicitudWizard } from "@/components/solicitud-wizard";
 import { VideoCabecera } from "@/components/video-cabecera";
-import { DESCRIPCION, EDICION, INSTAGRAM_URL, SITE_URL, TITULO, VIDEO_PRESENTACION } from "@/lib/site";
+import { type Edicion, edicionActual } from "@/lib/plazas";
+import { DESCRIPCION, INSTAGRAM_URL, SITE_URL, TITULO, VIDEO_PRESENTACION } from "@/lib/site";
 import fede from "../../public/fede.jpg";
 import grupo from "../../public/seminario-anterior.jpg";
 import t01 from "../../public/trabajos/trabajo-01.jpg";
@@ -18,9 +19,9 @@ import t06 from "../../public/trabajos/trabajo-06.jpg";
 import t07 from "../../public/trabajos/trabajo-07.jpg";
 import t08 from "../../public/trabajos/trabajo-08.jpg";
 
-const ficha = [
+const ficha = (ed: Edicion) => [
   ["Formato", "2 días · grupos de 5"],
-  ["Fecha", EDICION.texto],
+  ["Fecha", ed.texto],
   ["Lugar", "Dos Hermanas, Sevilla"],
   ["Admisión", "Por solicitud y portfolio"],
 ];
@@ -112,7 +113,7 @@ const pasos = [
   },
 ];
 
-const faq = [
+const faq = (ed: Edicion) => [
   {
     p: "¿Necesito experiencia previa para hacer el seminario?",
     r: "Sí. El seminario está pensado para tatuadores que ya trabajan y quieren mejorar su color. Valoramos el nivel de cada persona a partir de su Instagram o portfolio.",
@@ -123,7 +124,7 @@ const faq = [
   },
   {
     p: "¿Cuándo es el seminario?",
-    r: `De momento hay un único fin de semana abierto: el ${EDICION.texto}, con solo 5 plazas. Cuando se completen, las nuevas solicitudes pasan a lista de espera y les escribimos por email en cuanto abramos nuevas fechas.`,
+    r: `De momento hay un único fin de semana abierto: el ${ed.texto}, con solo 5 plazas. Fede revisa cada solicitud y asigna las plazas para formar un grupo de nivel parecido. Si ese fin de semana se completa, te escribimos por WhatsApp en cuanto abramos nuevas fechas.`,
   },
   {
     p: "¿Dónde se hace?",
@@ -147,7 +148,7 @@ const faq = [
   },
 ];
 
-const jsonLd = {
+const jsonLd = (ed: Edicion, preguntas: ReturnType<typeof faq>) => ({
   "@context": "https://schema.org",
   "@graph": [
     {
@@ -190,8 +191,8 @@ const jsonLd = {
         "@type": "CourseInstance",
         courseMode: "Onsite",
         courseWorkload: "P2D",
-        startDate: EDICION.inicio,
-        endDate: EDICION.fin,
+        startDate: ed.inicio,
+        endDate: ed.fin,
         instructor: { "@id": `${SITE_URL}/#fede` },
         maximumAttendeeCapacity: 5,
         location: {
@@ -209,14 +210,14 @@ const jsonLd = {
     {
       "@type": "FAQPage",
       "@id": `${SITE_URL}/#faq`,
-      mainEntity: faq.map((f) => ({
+      mainEntity: preguntas.map((f) => ({
         "@type": "Question",
         name: f.p,
         acceptedAnswer: { "@type": "Answer", text: f.r },
       })),
     },
   ],
-};
+});
 
 const retraso = (ms: number) => ({ "--retraso": `${ms}ms` }) as CSSProperties;
 
@@ -259,12 +260,15 @@ function Garantias({ className = "" }: { className?: string }) {
   );
 }
 
-export default function Home() {
+export default async function Home() {
+  // Fechas del finde marcado como actual en el panel (cacheado; se regenera al cambiarlo)
+  const ed = await edicionActual();
+  const preguntas = faq(ed);
   return (
     <main className="flex-1 overflow-x-clip">
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }}
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd(ed, preguntas)).replace(/</g, "\\u003c") }}
       />
       <Revelar />
 
@@ -349,7 +353,7 @@ export default function Home() {
       {/* ───────── FICHA ───────── */}
       <section aria-label="Datos del seminario" className="px-5 pt-14 pb-24 sm:px-10">
         <dl className="mx-auto grid max-w-6xl grid-cols-2 gap-3 sm:grid-cols-4">
-          {ficha.map(([clave, valor], i) => (
+          {ficha(ed).map(([clave, valor], i) => (
             <div key={clave} data-revelar style={retraso(i * 80)} className="rounded-2xl border border-line bg-ink-2 p-4 sm:p-6">
               <dt className="label">{clave}</dt>
               <dd className="mt-2 text-[17px] leading-snug font-semibold sm:text-xl">{valor}</dd>
@@ -627,7 +631,7 @@ export default function Home() {
             </h2>
           </div>
           <div className="mt-10 space-y-2">
-            {faq.map((f) => (
+            {preguntas.map((f) => (
               <details key={f.p} className="faq group rounded-2xl border border-line bg-ink-2 px-5 transition-colors open:border-gold/40">
                 <summary className="flex cursor-pointer list-none items-center justify-between gap-6 py-5 text-[17px] leading-snug [&::-webkit-details-marker]:hidden">
                   <h3 className="font-semibold">{f.p}</h3>
@@ -698,7 +702,7 @@ export default function Home() {
         </div>
       </footer>
 
-      <Suspense fallback={<CtaFija texto={EDICION.corto} detalle="Grupos de 5" />}>
+      <Suspense fallback={<CtaFija texto={ed.corto} detalle="Grupos de 5" />}>
         <CtaFijaConPlazas />
       </Suspense>
     </main>

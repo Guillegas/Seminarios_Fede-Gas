@@ -1,10 +1,15 @@
 "use client";
 
-import { useActionState } from "react";
+import { useActionState, useEffect } from "react";
 import { login } from "../actions";
 
 export default function Login() {
   const [estado, accion, enviando] = useActionState(login, {});
+
+  // Carga completa para que el panel se pida ya con la cookie de sesión
+  useEffect(() => {
+    if (estado.ok) window.location.replace("/panel");
+  }, [estado.ok]);
 
   return (
     <main className="flex flex-1 items-center justify-center px-5">
@@ -18,10 +23,10 @@ export default function Login() {
           {estado.error && <p className="mt-2 text-sm text-blood">{estado.error}</p>}
         </div>
         <button
-          disabled={enviando}
+          disabled={enviando || estado.ok}
           className="h-12 w-full bg-bone text-[15px] font-medium text-ink disabled:opacity-50"
         >
-          {enviando ? "Entrando..." : "Entrar"}
+          {enviando || estado.ok ? "Entrando..." : "Entrar"}
         </button>
       </form>
     </main>

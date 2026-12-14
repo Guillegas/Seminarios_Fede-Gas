@@ -1,13 +1,12 @@
 "use server";
 
-import { and, asc, eq, inArray, sql } from "drizzle-orm";
 import { updateTag } from "next/cache";
 import { after } from "next/server";
 import { db } from "@/db";
-import { ESTADOS_CON_PLAZA, finesSemana, solicitudes } from "@/db/schema";
+import { solicitudes } from "@/db/schema";
 import { avisarInterno, enviarConfirmacion } from "@/lib/email";
 import { EDICION, SITE_URL } from "@/lib/site";
-import { TAG_PLAZAS, fechasLargas } from "@/lib/plazas";
+import { TAG_PLAZAS, disponibilidadPublica, fechasLargas } from "@/lib/plazas";
 import {
   type CampoSolicitud,
   type EstadoFormulario,
@@ -38,44 +37,22 @@ export async function enviarSolicitud(
   }
 
   const datos = resultado.data;
-  let asignado: { id: number; fechas: string | null; fechasEmail: string } | null = null;
+  let id: number;
+  let completo = false;
+  let fechas: string = EDICION.texto;
   try {
-    asignado = await db.transaction(async (tx) => {
-      // Bloqueamos los fines de semana abiertos para que dos solicitudes simultáneas no cojan la misma plaza
-      const abiertos = await tx
-        .select()
-        .from(finesSemana)
-        .where(eq(finesSemana.abierto, true))
-        .orderBy(asc(finesSemana.fechaInicio))
-        .for("update");
-
-      let finde: (typeof abiertos)[number] | undefined;
-      for (const f of abiertos) {
-        const [{ n }] = await tx
-          .select({ n: sql<number>`count(*)::int` })
-          .from(solicitudes)
-          .where(and(eq(solicitudes.finSemanaId, f.id), inArray(solicitudes.estado, ESTADOS_CON_PLAZA)));
-        if (n < f.plazas) {
-          finde = f;
-          break;
-        }
-      }
-
-      const [nueva] = await tx
-        .insert(solicitudes)
-        .values({
-          ...datos,
-          aceptaPrivacidad: true,
-          finSemanaId: finde?.id ?? null,
-          estado: finde ? "pendiente" : "espera",
-        })
-        .returning({ id: solicitudes.id });
-      // El email es el mismo aunque el finde esté lleno: se usa el primer finde abierto (o la edición por defecto)
-      const findeEmail = finde ?? abiertos[0];
-      const fechasEmail = findeEmail ? fechasLargas(findeEmail) : EDICION.texto;
-      return { id: nueva.id, fechas: finde ? fechasLargas(finde) : null, fechasEmail };
-    });
+    // La solicitud entra "Por revisar" y sin fin de semana: las plazas se asignan a mano desde el panel
+    // cuando la persona confirma por WhatsApp, no por orden de llegada.
+    const [nueva] = await db
+      .insert(solicitudes)
+      .values({ ...datos, aceptaPrivacidad: true, estado: "pendiente", finSemanaId: null })
+      .returning({ id: solicitudes.id });
+    id = nueva.id;
     updateTag(TAG_PLAZAS);
+    // Fechas del finde que se anuncia en la web (para el email y la pantalla final)
+    const dispo = await disponibilidadPublica().catch(() => null);
+    if (dispo?.finde) fechas = fechasLargas(dispo.finde);
+    completo = !!dispo?.completo;
   } catch (error) {
     console.error("Error guardando solicitud", error);
     return {
@@ -85,18 +62,17 @@ export async function enviarSolicitud(
     };
   }
 
-  const { id, fechas, fechasEmail } = asignado;
   // Los emails se envían después de responder: la solicitud ya está guardada y no bloqueamos al usuario
   after(async () => {
-    await enviarConfirmacion({ solicitudId: id, nombre: datos.nombre, email: datos.email, fechas: fechasEmail }).catch((error) =>
+    await enviarConfirmacion({ solicitudId: id, nombre: datos.nombre, email: datos.email, fechas }).catch((error) =>
       console.error("Error enviando confirmación", error),
     );
     await avisarInterno(
-      `Nueva solicitud: ${datos.nombre}${fechas ? "" : " (lista de espera)"}`,
-      { Nombre: datos.nombre, Email: datos.email, Portfolio: datos.portfolio, Ciudad: datos.ciudad, Fechas: fechas ?? "Lista de espera" },
+      `Nueva solicitud: ${datos.nombre}`,
+      { Nombre: datos.nombre, Email: datos.email, Portfolio: datos.portfolio, Ciudad: datos.ciudad },
       `${SITE_URL}/panel/${id}`,
     ).catch((error) => console.error("Error enviando aviso interno", error));
   });
 
-  return { ok: true, enEspera: !fechas, fechas: fechas ?? undefined };
+  return { ok: true, enEspera: completo, fechas };
 }

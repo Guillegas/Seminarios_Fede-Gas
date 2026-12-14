@@ -49,7 +49,6 @@ async function Contenido({ searchParams }: Pick<PageProps<"/panel">, "searchPara
       (!estado || s.estado === estado) &&
       (findeFiltro === undefined || (findeFiltro === "sin" ? s.finSemanaId === null : s.finSemanaId === findeFiltro)),
   );
-  const espera = todas.filter((s) => s.estado === "espera");
   const nombreFinde = new Map(findes.map((f) => [f.id, fechasCortas(f)]));
 
   const recuento = (valor: Estado) => todas.filter((s) => s.estado === valor).length;
@@ -77,7 +76,10 @@ async function Contenido({ searchParams }: Pick<PageProps<"/panel">, "searchPara
                 <div className="flex items-start justify-between gap-3">
                   <div>
                     <p className="font-display text-2xl leading-tight">{fechasCortas(f)}</p>
-                    <p className="text-sm text-bone-dim">{f.nombre}</p>
+                    <p className="text-sm text-bone-dim">
+                      {f.nombre}
+                      {f.actual && <span className="ml-2 text-gold">· Actual en la web</span>}
+                    </p>
                   </div>
                   <span
                     className={`border px-2 py-0.5 font-mono text-[10px] uppercase tracking-[0.15em] ${
@@ -94,7 +96,7 @@ async function Contenido({ searchParams }: Pick<PageProps<"/panel">, "searchPara
                 <div className="mt-4">
                   <BarraPlazas ocupadas={f.ocupadas} plazas={f.plazas} />
                   <p className="mt-2 text-sm">
-                    {f.ocupadas} / {f.plazas} plazas · <span className="text-bone-dim">{f.libres} libres</span>
+                    {f.ocupadas} / {f.plazas} confirmadas · <span className="text-bone-dim">{f.libres} libres</span>
                   </p>
                 </div>
               </Link>
@@ -140,29 +142,6 @@ async function Contenido({ searchParams }: Pick<PageProps<"/panel">, "searchPara
             ))}
           </ul>
         )}
-      </section>
-
-      {/* LISTA DE ESPERA */}
-      <section className="mt-8 flex flex-wrap items-center justify-between gap-3 border border-gold/40 p-4">
-        <div>
-          <h2 className="label text-gold">Lista de espera</h2>
-          <p className="mt-1 font-display text-2xl">
-            {espera.length} {espera.length === 1 ? "persona" : "personas"}
-          </p>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          <Link href={href({ estado: "espera", finde: undefined })} className="border border-line px-3 py-2 text-sm">
-            Ver lista
-          </Link>
-          {espera.length > 0 && (
-            <a
-              href={`mailto:?bcc=${espera.map((s) => encodeURIComponent(s.email)).join(",")}&subject=${encodeURIComponent("Nuevas fechas del seminario de Fede Gas")}`}
-              className="bg-gold px-3 py-2 text-sm font-medium text-ink"
-            >
-              Escribir a todos
-            </a>
-          )}
-        </div>
       </section>
 
       {/* SOLICITUDES */}

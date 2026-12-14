@@ -44,7 +44,8 @@ async function Detalle({ params, searchParams }: Pick<PageProps<"/panel/[id]">, 
 
   const telefonoWa = telefonoWhatsApp(s.telefono);
   const pila = s.nombre.trim().split(/\s+/)[0];
-  const fechas = findeActual ? fechasLargas(findeActual) : EDICION.texto;
+  const findeWeb = findes.find((f) => f.actual);
+  const fechas = findeActual ? fechasLargas(findeActual) : findeWeb ? fechasLargas(findeWeb) : EDICION.texto;
   // Mensajes de WhatsApp que manda Fede desde su móvil (se pueden retocar antes de enviar)
   const waAceptado = `¡Hola, ${pila}! Soy Fede Gas. He revisado tu trabajo y tienes plaza en el seminario del ${fechas} 🔥\n\nTe acabo de enviar un email con la confirmación y los pasos para reservar tu plaza: échale un vistazo a tu bandeja de entrada (y a la carpeta de spam, por si acaso).\n\n¡Nos vemos pronto!`;
   const waNoAceptado = `¡Hola, ${pila}! Soy Fede Gas. Gracias por tu interés en el seminario y por enseñarme tu trabajo. Lo he revisado con calma y esta vez no encaja con el grupo que estamos formando, pero te tengo en cuenta para próximas fechas. ¡Un abrazo y a seguir dándole!`;
@@ -180,12 +181,12 @@ async function Detalle({ params, searchParams }: Pick<PageProps<"/panel/[id]">, 
             <option value="">Sin asignar</option>
             {findes.map((f) => (
               <option key={f.id} value={f.id}>
-                {fechasCortas(f)} · {f.ocupadas}/{f.plazas} ocupadas{f.abierto ? "" : " · cerrado"}
+                {fechasCortas(f)} · {f.ocupadas}/{f.plazas} confirmadas{f.abierto ? "" : " · cerrado"}
               </option>
             ))}
           </select>
           <p className="mt-2 text-xs text-bone-dim">
-            Ocupan plaza: Por revisar, Contactado y Confirmado. Lista de espera y Descartado la liberan.
+            Solo ocupa plaza quien está Confirmado. Puedes asignar o cambiar el fin de semana cuando quieras.
           </p>
         </div>
         <fieldset>

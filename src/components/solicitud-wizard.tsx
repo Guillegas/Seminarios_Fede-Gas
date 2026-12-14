@@ -92,8 +92,9 @@ const PASOS: Paso[] = [
             cubiertas.
           </p>
           <p>
-            Envía tu solicitud igualmente: entrarás en la <strong className="font-medium text-bone">lista de espera</strong>{" "}
-            y te escribiremos por email en cuanto abramos un nuevo fin de semana o se libere una plaza.
+            Envía tu solicitud igualmente: Fede la revisa y te escribimos por{" "}
+            <strong className="font-medium text-bone">WhatsApp</strong> si se libera una plaza o abrimos un nuevo fin
+            de semana.
           </p>
         </div>
       ) : (
@@ -107,12 +108,12 @@ const PASOS: Paso[] = [
           </p>
           <p>
             Al enviar la solicitud te <strong className="font-medium text-bone">reservamos una plaza</strong> mientras
-            Fede revisa tu portfolio. Si se completan antes, pasarás a la lista de espera.
+            Fede revisa tu portfolio.
           </p>
         </div>
       ),
     confirmar: (d) =>
-      !d ? "Entendido" : d.completo ? "Quiero entrar en la lista de espera" : "Me viene bien, reservar plaza",
+      !d ? "Entendido" : d.completo ? "Enviar solicitud igualmente" : "Me viene bien, reservar plaza",
   },
 ];
 
@@ -496,8 +497,8 @@ function Fin({
 }) {
   const siguientes = enEspera
     ? [
-        "Fede revisa tu portfolio igualmente.",
-        "Si se libera una plaza o abrimos un nuevo fin de semana, te escribimos por email.",
+        "Fede revisa tu trabajo igualmente.",
+        "Si se libera una plaza o abrimos un nuevo fin de semana, te escribimos por WhatsApp.",
       ]
     : [
         "Fede revisa tu trabajo personalmente.",
@@ -507,7 +508,7 @@ function Fin({
 
   return (
     <div role="status">
-      <p className="label text-gold">{enEspera ? "Estás en la lista de espera" : "Plaza pre-reservada"}</p>
+      <p className="label text-gold">{enEspera ? "Solicitud recibida" : "Plaza pre-reservada"}</p>
       <h2 className="mt-4 font-display text-[2.4rem] font-extrabold leading-[1.05] tracking-tight sm:text-6xl">
         Gracias, <em className="text-gold">{nombre}</em>.
       </h2>

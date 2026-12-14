@@ -33,7 +33,7 @@ export async function PlazasPortada() {
   return (
     <span className="chip-glass">
       <span className={d.completo ? "size-2 rounded-full bg-blood" : "live-dot"} />
-      {d.completo ? "Plazas agotadas · lista de espera" : textoPlazas(d)}
+      {textoPlazas(d)}
     </span>
   );
 }
@@ -75,8 +75,8 @@ export async function PlazasBloque() {
       </span>
       <p className="mt-4 text-sm leading-relaxed text-bone-dim">
         {d.completo
-          ? "Este fin de semana está completo. Envía tu solicitud y entrarás en la lista de espera: te escribiremos por email en cuanto abramos nuevas fechas."
-          : "Las plazas se reservan por orden de solicitud y se confirman tras revisar tu portfolio. Cuando se completen, las nuevas solicitudes pasarán a lista de espera."}
+          ? "Este fin de semana está completo. Envía tu solicitud igualmente: Fede la revisa y te escribimos por WhatsApp si se libera una plaza o abrimos nuevas fechas."
+          : "Al enviar tu solicitud te pre-reservamos una plaza mientras Fede revisa tu portfolio. En menos de 24 horas te escribimos por WhatsApp."}
       </p>
     </div>
   );
@@ -86,8 +86,8 @@ export async function CtaFijaConPlazas() {
   const d = await dispoCliente();
   return (
     <CtaFija
-      texto={d?.fechasCortas ?? "Abril 2027"}
-      detalle={d ? (d.completo ? "Lista de espera" : `${d.plazas} plazas`) : "Grupos de 5"}
+      texto={d?.fechasCortas ?? "Próximo seminario"}
+      detalle={d ? (d.completo ? "Completo" : `${d.plazas} plazas`) : "Grupos de 5"}
     />
   );
 }

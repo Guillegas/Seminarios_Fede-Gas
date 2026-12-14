@@ -11,11 +11,13 @@ import { TAG_PLAZAS, fechasLargas } from "@/lib/plazas";
 import { SEMINARIO } from "@/lib/site";
 import { cerrarSesion, iniciarSesion, passwordCorrecta, requerirSesion } from "@/lib/session";
 
-export async function login(_prev: { error?: string }, formData: FormData): Promise<{ error?: string }> {
+export async function login(_prev: { error?: string; ok?: boolean }, formData: FormData): Promise<{ error?: string; ok?: boolean }> {
   const password = String(formData.get("password") ?? "");
   if (!passwordCorrecta(password)) return { error: "Contraseña incorrecta" };
   await iniciarSesion();
-  redirect("/panel");
+  // La navegación al panel la hace el cliente con una carga completa: si redirigimos aquí,
+  // el router puede reutilizar el /panel cacheado de antes del login (que manda otra vez al login)
+  return { ok: true };
 }
 
 export async function logout() {
@@ -78,7 +80,7 @@ export async function enviarConfirmacionPlaza(id: number) {
   const finde = await db.query.finesSemana.findFirst({ where: eq(finesSemana.id, s.finSemanaId) });
   if (!finde) redirect(`/panel/${id}?error=sinfinde`);
 
-  // Si no ocupaba plaza (lista de espera o descartado), comprobamos que quede hueco
+  // Si aún no estaba confirmada, comprobamos que quede hueco
   if (!ESTADOS_CON_PLAZA.includes(s.estado)) {
     const [{ n }] = await db
       .select({ n: sql<number>`count(*)::int` })
@@ -137,6 +139,7 @@ export async function crearFinde(formData: FormData) {
   const r = leerFinde(formData);
   if (!r.success) redirect(`/panel?error=${encodeURIComponent(r.error.issues[0].message)}`);
   const [nuevo] = await db.insert(finesSemana).values(r.data).returning({ id: finesSemana.id });
+  if (formData.get("actual") === "on") await ponerActual(nuevo.id);
   updateTag(TAG_PLAZAS);
   redirect(`/panel/findes/${nuevo.id}`);
 }
@@ -148,6 +151,22 @@ export async function actualizarFinde(id: number, formData: FormData) {
   await db.update(finesSemana).set(r.data).where(eq(finesSemana.id, id));
   updateTag(TAG_PLAZAS);
   redirect(`/panel/findes/${id}?ok=1`);
+}
+
+/** Deja un único finde como actual */
+async function ponerActual(id: number) {
+  await db.transaction(async (tx) => {
+    await tx.update(finesSemana).set({ actual: false }).where(ne(finesSemana.id, id));
+    await tx.update(finesSemana).set({ actual: true, abierto: true }).where(eq(finesSemana.id, id));
+  });
+}
+
+/** Marca el finde como actual: sus fechas pasan a la web, la imagen para compartir y el PDF de solicitud */
+export async function marcarActual(id: number) {
+  await requerirSesion();
+  await ponerActual(id);
+  updateTag(TAG_PLAZAS);
+  redirect(`/panel/findes/${id}?actual=1`);
 }
 
 export async function eliminarFinde(id: number) {

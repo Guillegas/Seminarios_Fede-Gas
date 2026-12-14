@@ -18,6 +18,9 @@ export const finesSemana = pgTable("fines_semana", {
   plazas: integer("plazas").default(5).notNull(),
   // Si está abierto, las nuevas solicitudes se asignan aquí mientras queden plazas
   abierto: boolean("abierto").default(true).notNull(),
+  // El finde "actual" es el que se anuncia en la web, la imagen para compartir y el PDF de solicitud.
+  // Solo uno a la vez (se marca desde el panel).
+  actual: boolean("actual").default(false).notNull(),
 });
 
 export const solicitudes = pgTable("solicitudes", {
@@ -57,5 +60,9 @@ export type Solicitud = typeof solicitudes.$inferSelect;
 export type Estado = (typeof estadoEnum.enumValues)[number];
 export type FinSemana = typeof finesSemana.$inferSelect;
 
-/** Estados que ocupan plaza en un fin de semana */
-export const ESTADOS_CON_PLAZA: Estado[] = ["pendiente", "contactado", "aceptado"];
+/**
+ * Estados que ocupan plaza en un fin de semana: solo quien ha confirmado.
+ * Las plazas se asignan a mano desde el panel, no por orden de llegada.
+ * ("espera" ya no se usa; se mantiene en el enum por compatibilidad con la BD)
+ */
+export const ESTADOS_CON_PLAZA: Estado[] = ["aceptado"];

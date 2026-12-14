@@ -4,12 +4,11 @@ export const ESTADOS: { valor: Estado; etiqueta: string; clase: string }[] = [
   { valor: "pendiente", etiqueta: "Por revisar", clase: "text-bone border-bone/50" },
   { valor: "contactado", etiqueta: "Contactado", clase: "text-teal border-teal/50" },
   { valor: "aceptado", etiqueta: "Confirmado", clase: "text-[#9fbf8f] border-[#9fbf8f]/50" },
-  { valor: "espera", etiqueta: "Lista de espera", clase: "text-gold border-gold/50" },
   { valor: "descartado", etiqueta: "Descartado", clase: "text-bone-dim/70 border-line" },
 ];
 
 export function EstadoBadge({ estado }: { estado: Estado }) {
-  const info = ESTADOS.find((e) => e.valor === estado)!;
+  const info = ESTADOS.find((e) => e.valor === estado) ?? ESTADOS[0];
   return (
     <span className={`inline-block border px-2 py-0.5 font-mono text-[10px] uppercase tracking-[0.15em] ${info.clase}`}>
       {info.etiqueta}
@@ -52,7 +51,7 @@ export function formatearFecha(fecha: Date) {
 /** Barra de ocupación de un fin de semana */
 export function BarraPlazas({ ocupadas, plazas }: { ocupadas: number; plazas: number }) {
   return (
-    <span aria-label={`${ocupadas} de ${plazas} plazas ocupadas`} className="flex gap-1">
+    <span aria-label={`${ocupadas} de ${plazas} plazas confirmadas`} className="flex gap-1">
       {Array.from({ length: Math.max(plazas, ocupadas) }, (_, i) => (
         <span
           key={i}
@@ -97,6 +96,18 @@ export function FormFinde({
           Abierto a solicitudes
         </label>
       </div>
+      {!valores && (
+        <label className="flex cursor-pointer items-start gap-3 text-sm">
+          <input type="checkbox" name="actual" className="mt-0.5 size-5 shrink-0 accent-gold" />
+          <span>
+            Marcar como finde actual
+            <span className="mt-0.5 block text-xs text-bone-dim">
+              Sus fechas sustituyen a las de ahora en la web, la imagen para compartir y el PDF que reciben los nuevos
+              solicitantes.
+            </span>
+          </span>
+        </label>
+      )}
       <button className="h-11 w-full bg-bone text-[15px] font-medium text-ink">
         {valores ? "Guardar cambios" : "Crear fin de semana"}
       </button>

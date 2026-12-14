@@ -7,8 +7,8 @@ import { db } from "@/db";
 import { ESTADOS_CON_PLAZA, type Estado, solicitudes } from "@/db/schema";
 import { fechasLargas, findesConPlazas } from "@/lib/plazas";
 import { requerirSesion } from "@/lib/session";
-import { actualizarFinde, eliminarFinde } from "../../actions";
-import { BarraPlazas, ESTADOS, EstadoBadge, FormFinde, enlacePortfolio } from "../../ui";
+import { actualizarFinde, eliminarFinde, marcarActual } from "../../actions";
+import { BarraPlazas, EstadoBadge, FormFinde, enlacePortfolio } from "../../ui";
 
 export const metadata: Metadata = {
   title: "Fin de semana",
@@ -28,33 +28,36 @@ export default function FindePage({ params, searchParams }: PageProps<"/panel/fi
   );
 }
 
-const ORDEN: Estado[] = ["aceptado", "contactado", "pendiente", "espera", "descartado"];
+const ORDEN: Estado[] = ["contactado", "pendiente", "descartado"];
 
 async function Detalle({ params, searchParams }: Pick<PageProps<"/panel/findes/[id]">, "params" | "searchParams">) {
   await requerirSesion();
   const id = Number((await params).id);
   if (!Number.isInteger(id)) notFound();
-  const { error, ok } = await searchParams;
+  const { error, ok, actual } = await searchParams;
 
-  const [findes, asignadas, espera] = await Promise.all([
+  const [findes, asignadas] = await Promise.all([
     findesConPlazas(),
     db.select().from(solicitudes).where(eq(solicitudes.finSemanaId, id)).orderBy(asc(solicitudes.createdAt)),
-    db.select({ id: solicitudes.id }).from(solicitudes).where(eq(solicitudes.estado, "espera")),
   ]);
   const f = findes.find((x) => x.id === id);
   if (!f) notFound();
 
-  const conPlaza = asignadas
-    .filter((s) => ESTADOS_CON_PLAZA.includes(s.estado))
+  // Solo los confirmados ocupan plaza; el resto está asignado a este finde pero aún sin confirmar
+  const confirmados = asignadas.filter((s) => ESTADOS_CON_PLAZA.includes(s.estado));
+  const otras = asignadas
+    .filter((s) => !ESTADOS_CON_PLAZA.includes(s.estado))
     .sort((a, b) => ORDEN.indexOf(a.estado) - ORDEN.indexOf(b.estado));
-  const otras = asignadas.filter((s) => !ESTADOS_CON_PLAZA.includes(s.estado));
-  const confirmados = conPlaza.filter((s) => s.estado === "aceptado");
-  const recuento = (e: Estado) => conPlaza.filter((s) => s.estado === e).length;
 
   return (
     <>
       {typeof error === "string" && <p role="alert" className="mt-6 border-l-2 border-blood pl-4 text-sm">{error}</p>}
       {ok && <p role="status" className="mt-6 border-l-2 border-[#9fbf8f] pl-4 text-sm">Cambios guardados.</p>}
+      {actual && (
+        <p role="status" className="mt-6 border-l-2 border-[#9fbf8f] pl-4 text-sm">
+          Hecho: la web y los PDF ya muestran estas fechas.
+        </p>
+      )}
 
       <div className="mt-6 flex items-start justify-between gap-3">
         <div>
@@ -65,29 +68,37 @@ async function Detalle({ params, searchParams }: Pick<PageProps<"/panel/findes/[
         </div>
       </div>
 
+      {f.actual ? (
+        <p className="mt-6 border border-gold/50 bg-gold/10 p-4 text-sm">
+          <span className="font-medium text-gold">Finde actual.</span> Sus fechas son las que salen en la web, la imagen
+          para compartir y el PDF que reciben los nuevos solicitantes.
+        </p>
+      ) : (
+        <form action={marcarActual.bind(null, f.id)} className="mt-6 border border-line p-4">
+          <p className="text-sm text-bone-dim">
+            Al marcarlo como actual, sus fechas sustituyen a las de ahora en la web, la imagen para compartir y el PDF
+            de los nuevos solicitantes. Las solicitudes ya recibidas no cambian.
+          </p>
+          <button className="mt-3 h-11 w-full bg-gold text-[15px] font-medium text-ink">Marcar como finde actual</button>
+        </form>
+      )}
+
       <div className="mt-6 border border-line p-4">
         <BarraPlazas ocupadas={f.ocupadas} plazas={f.plazas} />
         <p className="mt-3 font-display text-2xl">
-          {f.ocupadas} / {f.plazas} plazas ocupadas
+          {f.ocupadas} / {f.plazas} plazas confirmadas
         </p>
         <p className="mt-1 text-sm text-bone-dim">
-          {ESTADOS.filter((e) => ESTADOS_CON_PLAZA.includes(e.valor))
-            .map((e) => `${recuento(e.valor)} ${e.etiqueta.toLowerCase()}`)
-            .join(" · ")}
+          {f.libres} {f.libres === 1 ? "libre" : "libres"} · Las plazas se cubren al marcar a alguien como Confirmado
         </p>
-        {f.libres > 0 && espera.length > 0 && (
-          <Link href="/panel?estado=espera" className="mt-3 inline-block text-sm text-gold underline underline-offset-4">
-            Quedan {f.libres} plazas y hay {espera.length} en lista de espera →
-          </Link>
-        )}
       </div>
 
       <h2 className="label mt-10">Quién viene</h2>
-      {conPlaza.length === 0 ? (
-        <p className="mt-4 text-bone-dim">Todavía no hay nadie en este fin de semana.</p>
+      {confirmados.length === 0 ? (
+        <p className="mt-4 text-bone-dim">Todavía no hay nadie confirmado en este fin de semana.</p>
       ) : (
         <ol className="mt-3 divide-y divide-line border-y border-line">
-          {conPlaza.map((s, i) => (
+          {confirmados.map((s, i) => (
             <li key={s.id} className="relative flex items-start gap-4 py-4">
               <span className="font-display text-2xl leading-none text-gold">{i + 1}</span>
               <div className="min-w-0 flex-1">
@@ -125,7 +136,7 @@ async function Detalle({ params, searchParams }: Pick<PageProps<"/panel/findes/[
 
       {otras.length > 0 && (
         <>
-          <h2 className="label mt-10">Sin plaza (descartados o en espera)</h2>
+          <h2 className="label mt-10">Asignados sin confirmar</h2>
           <ul className="mt-3 divide-y divide-line border-y border-line">
             {otras.map((s) => (
               <li key={s.id} className="flex items-center justify-between gap-3 py-3">

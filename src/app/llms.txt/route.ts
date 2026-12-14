@@ -1,4 +1,12 @@
-# Fede Gas · Seminario de tatuaje a color
+import { edicionActual } from "@/lib/plazas";
+
+// Resumen para buscadores e IA. La fecha sale del finde marcado como actual en el panel.
+export async function GET() {
+  const ed = await edicionActual();
+  return new Response(texto(ed), { headers: { "Content-Type": "text/plain; charset=utf-8" } });
+}
+
+const texto = (ed: { texto: string }) => `# Fede Gas · Seminario de tatuaje a color
 
 > Seminario presencial y privado de tatuaje a color (realismo y neotradicional) impartido por el tatuador Fede Gas en su estudio de Dos Hermanas (Sevilla, España). Dirigido a tatuadores profesionales que ya trabajan y quieren mejorar su técnica de color.
 
@@ -13,7 +21,7 @@
 
 - Formato: fin de semana intensivo (2 días), presencial.
 - Grupos: 5 personas como máximo, formados por nivel a partir del portfolio.
-- Fecha: sábado 3 y domingo 4 de abril de 2027 (primer fin de semana abierto). Solo 5 plazas; al completarse, las nuevas solicitudes pasan a lista de espera y se les avisa por email cuando se abren nuevas fechas.
+- Fecha: ${ed.texto}. Solo 5 plazas; al enviar la solicitud se pre-reserva plaza mientras Fede revisa el portfolio, y se responde por WhatsApp en menos de 24 horas.
 - Lugar: estudio de Fede Gas en Dos Hermanas, Sevilla (España).
 - Idioma: español.
 - Admisión: por solicitud online. Se revisa el Instagram o portfolio de cada solicitante.
@@ -39,3 +47,4 @@ Se centra en el aspecto más técnico del tatuaje: lo que solo se consigue con u
 
 - [Página principal y solicitud de información](/)
 - [Política de privacidad](/privacidad)
+`;
