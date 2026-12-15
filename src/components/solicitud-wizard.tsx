@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useActionState, useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { createPortal } from "react-dom";
 import { enviarSolicitud } from "@/app/actions";
 import type { DispoCliente } from "@/components/plazas";
 import { type CampoSolicitud, type EstadoFormulario, solicitudSchema } from "@/lib/solicitud-schema";
@@ -176,8 +177,45 @@ export function SolicitudWizard() {
   }, []);
 
   useEffect(() => {
-    document.documentElement.style.overflow = abierto ? "hidden" : "";
     window.dispatchEvent(new CustomEvent(EVENTO_FORMULARIO, { detail: abierto }));
+    if (!abierto) return;
+    // Bloqueo del scroll de la página de fondo. `overflow: hidden` no basta en iOS (Safari y el navegador
+    // de Instagram): la página seguía desplazándose por detrás. Se fija el body en su posición y al cerrar
+    // se devuelve al punto exacto donde estaba.
+    const y = window.scrollY;
+    const html = document.documentElement.style;
+    const body = document.body.style;
+    const previo = { htmlOverflow: html.overflow, position: body.position, top: body.top, left: body.left, right: body.right, width: body.width };
+    html.overflow = "hidden";
+    Object.assign(body, { position: "fixed", top: `-${y}px`, left: "0", right: "0", width: "100%" });
+    // Todo lo que no es el formulario queda inerte: no se puede tocar, enfocar ni leer con lector de pantalla.
+    const fondo = [...document.body.children].filter(
+      (el): el is HTMLElement => el instanceof HTMLElement && el.id !== "formulario-solicitud" && !el.inert,
+    );
+    fondo.forEach((el) => (el.inert = true));
+    return () => {
+      fondo.forEach((el) => (el.inert = false));
+      html.overflow = previo.htmlOverflow;
+      Object.assign(body, { position: previo.position, top: previo.top, left: previo.left, right: previo.right, width: previo.width });
+      window.scrollTo({ top: y, behavior: "instant" });
+    };
+  }, [abierto]);
+
+  // En iOS, al abrir el teclado o la barra de autorrelleno (p. ej. la de Instagram) el área visible encoge y
+  // se desplaza. El formulario se ajusta a esa área para que la barra superior y el botón no se vayan de pantalla.
+  const [area, setArea] = useState<{ top: number; height: number } | null>(null);
+  useEffect(() => {
+    const vv = window.visualViewport;
+    if (!abierto || !vv) return;
+    const ajustar = () => setArea({ top: vv.offsetTop, height: vv.height });
+    ajustar();
+    vv.addEventListener("resize", ajustar);
+    vv.addEventListener("scroll", ajustar);
+    return () => {
+      vv.removeEventListener("resize", ajustar);
+      vv.removeEventListener("scroll", ajustar);
+      setArea(null);
+    };
   }, [abierto]);
 
   const cerrar = useCallback(() => {
@@ -208,12 +246,16 @@ export function SolicitudWizard() {
 
   if (!abierto) return null;
 
-  return (
+  // Portal al <body>: dentro de la sección de solicitud (que crea su propio contexto de apilado con `isolate`)
+  // el z-index no servía y la cinta naranja y otros elementos de la página se pintaban por encima del formulario.
+  return createPortal(
     <div
+      id="formulario-solicitud"
       role="dialog"
       aria-modal="true"
       aria-label="Solicitud de información"
-      className="fixed inset-0 z-50 flex flex-col bg-ink"
+      className="fixed inset-x-0 top-0 z-[100] flex h-[100dvh] flex-col overscroll-none bg-ink"
+      style={area ? { top: area.top, height: area.height } : undefined}
       onKeyDown={(e) => e.key === "Escape" && cerrar()}
     >
       {/* Barra superior: atrás, progreso, cerrar */}
@@ -243,7 +285,7 @@ export function SolicitudWizard() {
         </div>
       </div>
 
-      <div className="flex-1 overflow-y-auto px-5 sm:px-10">
+      <div className="flex-1 overflow-y-auto overscroll-contain px-5 sm:px-10">
         <div key={estado.ok ? "fin" : paso} className="paso-entrada mx-auto flex min-h-full max-w-xl flex-col py-10 sm:justify-center">
           {estado.ok ? (
             <Fin
@@ -274,7 +316,8 @@ export function SolicitudWizard() {
           )}
         </div>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }
 
