@@ -1,6 +1,6 @@
 "use server";
 
-import { and, eq, inArray, ne, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, isNull, ne, sql } from "drizzle-orm";
 import { updateTag } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
@@ -8,7 +8,7 @@ import { db } from "@/db";
 import { ESTADOS_CON_PLAZA, consultas, estadoEnum, finesSemana, solicitudes } from "@/db/schema";
 import { enviarPlazaConfirmada, enviarRespuestaDuda } from "@/lib/email";
 import { TAG_PLAZAS, fechasLargas } from "@/lib/plazas";
-import { SEMINARIO } from "@/lib/site";
+import { EDICION, SEMINARIO } from "@/lib/site";
 import { cerrarSesion, iniciarSesion, passwordCorrecta, requerirSesion } from "@/lib/session";
 
 export async function login(_prev: { error?: string; ok?: boolean }, formData: FormData): Promise<{ error?: string; ok?: boolean }> {
@@ -71,40 +71,95 @@ function limiteReserva(desde: Date) {
   return limite.toLocaleDateString("es-ES", { weekday: "long", day: "numeric", month: "long", timeZone: "Europe/Madrid" });
 }
 
-/** Envía el email de plaza confirmada (PDF 2) y marca la solicitud como confirmada */
+type Solicitud = typeof solicitudes.$inferSelect;
+
+/** Fechas para el email: las del finde asignado o, si no tiene, las del finde actual de la web */
+async function fechasPara(s: Solicitud) {
+  const asignado = s.finSemanaId
+    ? await db.query.finesSemana.findFirst({ where: eq(finesSemana.id, s.finSemanaId) })
+    : undefined;
+  const finde = asignado ?? (await db.query.finesSemana.findFirst({ where: eq(finesSemana.actual, true) }));
+  return { asignado, fechas: finde ? fechasLargas(finde) : EDICION.texto };
+}
+
+async function mandarPlazaConfirmada(s: Solicitud, fechas: string, ahora: Date) {
+  await enviarPlazaConfirmada({
+    solicitudId: s.id,
+    nombre: s.nombre,
+    email: s.email,
+    fechas,
+    limiteReserva: limiteReserva(ahora),
+  });
+}
+
+/**
+ * Envía el email de plaza confirmada (PDF 2).
+ * Con finde asignado la marca como Confirmado (ocupa plaza); sin finde, como Contactado
+ * (usa las fechas del finde actual y no ocupa plaza hasta que se le asigne a mano).
+ */
 export async function enviarConfirmacionPlaza(id: number) {
   await requerirSesion();
   const s = await db.query.solicitudes.findFirst({ where: eq(solicitudes.id, id) });
   if (!s) redirect("/panel");
-  if (!s.finSemanaId) redirect(`/panel/${id}?error=sinfinde`);
-  const finde = await db.query.finesSemana.findFirst({ where: eq(finesSemana.id, s.finSemanaId) });
-  if (!finde) redirect(`/panel/${id}?error=sinfinde`);
+  const { asignado, fechas } = await fechasPara(s);
 
-  // Si aún no estaba confirmada, comprobamos que quede hueco
-  if (!ESTADOS_CON_PLAZA.includes(s.estado)) {
+  // Si tiene finde y aún no estaba confirmada, comprobamos que quede hueco
+  if (asignado && !ESTADOS_CON_PLAZA.includes(s.estado)) {
     const [{ n }] = await db
       .select({ n: sql<number>`count(*)::int` })
       .from(solicitudes)
-      .where(and(eq(solicitudes.finSemanaId, finde.id), inArray(solicitudes.estado, ESTADOS_CON_PLAZA)));
-    if (n >= finde.plazas) redirect(`/panel/${id}?error=lleno`);
+      .where(and(eq(solicitudes.finSemanaId, asignado.id), inArray(solicitudes.estado, ESTADOS_CON_PLAZA)));
+    if (n >= asignado.plazas) redirect(`/panel/${id}?error=lleno`);
   }
 
   const ahora = new Date();
   try {
-    await enviarPlazaConfirmada({
-      solicitudId: s.id,
-      nombre: s.nombre,
-      email: s.email,
-      fechas: fechasLargas(finde),
-      limiteReserva: limiteReserva(ahora),
-    });
+    await mandarPlazaConfirmada(s, fechas, ahora);
   } catch (e) {
     console.error("Error enviando plaza confirmada", e);
     redirect(`/panel/${id}?error=envio`);
   }
-  await db.update(solicitudes).set({ estado: "aceptado", confirmacionEnviadaAt: ahora }).where(eq(solicitudes.id, id));
+  const estado = asignado ? "aceptado" : s.estado === "aceptado" ? "aceptado" : "contactado";
+  await db.update(solicitudes).set({ estado, confirmacionEnviadaAt: ahora }).where(eq(solicitudes.id, id));
   updateTag(TAG_PLAZAS);
   redirect(`/panel/${id}?enviada=1`);
+}
+
+/**
+ * Envía la confirmación a todas las solicitudes Por revisar o Contactado que aún no la tienen
+ * y las deja como Contactado (no ocupan plaza ni se les toca el finde).
+ */
+export async function enviarConfirmacionATodos() {
+  await requerirSesion();
+  const destinatarios = await db
+    .select()
+    .from(solicitudes)
+    .where(and(inArray(solicitudes.estado, ["pendiente", "contactado"]), isNull(solicitudes.confirmacionEnviadaAt)))
+    .orderBy(asc(solicitudes.createdAt));
+
+  let enviadas = 0;
+  const fallidas: string[] = [];
+  for (const s of destinatarios) {
+    const ahora = new Date();
+    try {
+      const { fechas } = await fechasPara(s);
+      await mandarPlazaConfirmada(s, fechas, ahora);
+      await db
+        .update(solicitudes)
+        .set({ estado: "contactado", confirmacionEnviadaAt: ahora })
+        .where(eq(solicitudes.id, s.id));
+      enviadas++;
+    } catch (e) {
+      console.error(`Error enviando plaza confirmada a la solicitud ${s.id}`, e);
+      fallidas.push(s.nombre);
+    }
+    // Resend limita los envíos por segundo
+    await new Promise((r) => setTimeout(r, 700));
+  }
+  updateTag(TAG_PLAZAS);
+  const q = new URLSearchParams({ enviadas: String(enviadas) });
+  if (fallidas.length) q.set("fallidas", fallidas.join(", "));
+  redirect(`/panel?${q}`);
 }
 
 export async function eliminarSolicitud(id: number) {

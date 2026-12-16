@@ -4,9 +4,11 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { db } from "@/db";
 import { type Estado, consultas, solicitudes } from "@/db/schema";
-import { fechasCortas, findesConPlazas } from "@/lib/plazas";
+import { fechasCortas, fechasLargas, findesConPlazas } from "@/lib/plazas";
+import { EDICION } from "@/lib/site";
 import { requerirSesion } from "@/lib/session";
-import { crearFinde, logout } from "./actions";
+import { BotonEnvio } from "./boton-envio";
+import { crearFinde, enviarConfirmacionATodos, logout } from "./actions";
 import { BarraPlazas, ESTADOS, EstadoBadge, FormFinde, enlacePortfolio, formatearFecha } from "./ui";
 
 export const metadata: Metadata = {
@@ -36,6 +38,8 @@ async function Contenido({ searchParams }: Pick<PageProps<"/panel">, "searchPara
   const estado = ESTADOS.some((e) => e.valor === params.estado) ? (params.estado as Estado) : undefined;
   const findeFiltro = params.finde === "sin" ? "sin" : Number(params.finde) || undefined;
   const error = typeof params.error === "string" ? params.error : undefined;
+  const enviadas = typeof params.enviadas === "string" ? Number(params.enviadas) : undefined;
+  const fallidas = typeof params.fallidas === "string" ? params.fallidas : undefined;
 
   const [findes, todas, dudas] = await Promise.all([
     findesConPlazas(),
@@ -43,6 +47,11 @@ async function Contenido({ searchParams }: Pick<PageProps<"/panel">, "searchPara
     db.select().from(consultas).orderBy(desc(consultas.createdAt)),
   ]);
   const dudasPendientes = dudas.filter((d) => !d.respondidaAt);
+  const sinConfirmacion = todas.filter(
+    (s) => (s.estado === "pendiente" || s.estado === "contactado") && !s.confirmacionEnviadaAt,
+  );
+  const findeWeb = findes.find((f) => f.actual);
+  const fechasWeb = findeWeb ? fechasLargas(findeWeb) : EDICION.texto;
 
   const filas = todas.filter(
     (s) =>
@@ -65,6 +74,44 @@ async function Contenido({ searchParams }: Pick<PageProps<"/panel">, "searchPara
   return (
     <>
       {error && <p role="alert" className="mt-6 border-l-2 border-blood pl-4 text-sm">{error}</p>}
+
+      {enviadas !== undefined && (
+        <p role="status" className="mt-6 border-l-2 border-[#9fbf8f] pl-4 text-sm">
+          Confirmación enviada a {enviadas} {enviadas === 1 ? "persona" : "personas"}. Han quedado como Contactado.
+        </p>
+      )}
+      {fallidas && (
+        <p role="alert" className="mt-3 border-l-2 border-blood pl-4 text-sm">
+          No se pudo enviar a: {fallidas}. Vuelve a pulsar el botón en unos minutos para reintentarlo.
+        </p>
+      )}
+
+      {/* ENVÍO DE CONFIRMACIONES */}
+      {sinConfirmacion.length > 0 && (
+        <section className="mt-8 border border-gold/40 p-4">
+          <h2 className="label">Confirmación por email</h2>
+          <p className="mt-3 text-sm text-bone-dim">
+            <strong className="text-bone">{sinConfirmacion.length}</strong>{" "}
+            {sinConfirmacion.length === 1 ? "solicitud" : "solicitudes"} (Por revisar o Contactado) aún no{" "}
+            {sinConfirmacion.length === 1 ? "tiene" : "tienen"} la confirmación de plaza. Se envía el email con el PDF
+            (Bizum y dirección) con las fechas del {fechasWeb}, o las de su finde si ya tiene uno, y quedan como
+            Contactado. No ocupan plaza hasta que les asignes finde y los marques como Confirmado.
+          </p>
+          <details className="mt-3">
+            <summary className="flex h-12 cursor-pointer list-none items-center justify-center bg-gold text-[15px] font-medium text-ink">
+              Enviar confirmación a todos ({sinConfirmacion.length})
+            </summary>
+            <p className="mt-3 text-sm">
+              Se enviará a: {sinConfirmacion.map((s) => s.nombre.trim().split(/\s+/)[0]).join(", ")}.
+            </p>
+            <form action={enviarConfirmacionATodos} className="mt-3">
+              <BotonEnvio enviando="Enviando… no cierres esta página" className="h-12 w-full border border-gold text-[15px] text-gold">
+                Sí, enviar ahora (tarda alrededor de un minuto)
+              </BotonEnvio>
+            </form>
+          </details>
+        </section>
+      )}
 
       {/* FINES DE SEMANA */}
       <section className="mt-8">

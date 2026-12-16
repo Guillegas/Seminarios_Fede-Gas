@@ -115,15 +115,14 @@ async function Detalle({ params, searchParams }: Pick<PageProps<"/panel/[id]">, 
           </p>
         )}
         <form action={enviarConfirmacionPlaza.bind(null, s.id)} className="mt-3">
-          <button
-            disabled={!findeActual}
-            className="h-12 w-full bg-gold text-[15px] font-medium text-ink disabled:opacity-40"
-          >
+          <button className="h-12 w-full bg-gold text-[15px] font-medium text-ink">
             {s.confirmacionEnviadaAt ? "Reenviar confirmación de plaza" : "1 · Enviar confirmación de plaza"}
           </button>
-          {!findeActual && (
-            <p className="mt-2 text-xs text-bone-dim">Asígnale antes un fin de semana (abajo) para poder confirmarle.</p>
-          )}
+          <p className="mt-2 text-xs text-bone-dim">
+            {findeActual
+              ? "Tiene finde asignado: quedará como Confirmado y ocupará plaza."
+              : `Sin finde asignado: se le envía con las fechas del ${fechas} y queda como Contactado (no ocupa plaza).`}
+          </p>
         </form>
         <a
           href={enlaceWhatsApp(s.telefono, waAceptado)}
