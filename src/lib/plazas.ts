@@ -65,7 +65,8 @@ export async function disponibilidadPublica(): Promise<Disponibilidad> {
   const abiertos = todos.filter((f) => f.abierto);
   // El marcado como actual; si no hay ninguno, el primero abierto con hueco (o el último abierto)
   const finde = todos.find((f) => f.actual) ?? abiertos.find((f) => f.libres > 0) ?? abiertos.at(-1) ?? null;
-  return { finde, completo: !finde || finde.libres === 0 };
+  // La web nunca anuncia el finde como completo: Fede asigna plazas a mano y abre más fechas si hace falta
+  return { finde, completo: !finde };
 }
 
 export type Edicion = { texto: string; corto: string; inicio: string; fin: string };
